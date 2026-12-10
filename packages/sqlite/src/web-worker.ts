@@ -8,8 +8,8 @@ import type {
 
 import type { WorkerRequest, WorkerResponse } from './web-worker-protocol';
 
-type BridgeValue = string | number | null | { $blob: string } | Uint8Array;
-type Statement = { sql: string; params?: BridgeValue[] };
+type WorkerValue = string | number | null | { $blob: string } | Uint8Array;
+type WorkerStatement = { sql: string; params?: WorkerValue[] };
 
 interface WorkerScope {
   postMessage(message: WorkerResponse): void;
@@ -88,13 +88,16 @@ async function dispatch(request: WorkerRequest): Promise<unknown> {
     case 'run':
       return runStatement(
         get(String(args.databaseId)),
-        args as unknown as Statement,
+        args as unknown as WorkerStatement,
       );
     case 'query':
-      return query(get(String(args.databaseId)), args as unknown as Statement);
+      return query(
+        get(String(args.databaseId)),
+        args as unknown as WorkerStatement,
+      );
     case 'batch': {
       const database = get(String(args.databaseId));
-      const statements = args.statements as Statement[];
+      const statements = args.statements as WorkerStatement[];
       database.exec('BEGIN IMMEDIATE');
       try {
         const results = statements.map(statement =>
@@ -156,7 +159,7 @@ function getEngine(vfs: WorkerRequest['vfs']): Promise<Engine> {
 
 function runStatement(
   database: Database,
-  statement: Statement,
+  statement: WorkerStatement,
 ): { changes: number; lastInsertRowId: number } {
   const prepared = database.prepare(statement.sql);
   try {
@@ -178,8 +181,8 @@ function runStatement(
 
 function query(
   database: Database,
-  statement: Statement,
-): { columns: string[]; rows: BridgeValue[][] } {
+  statement: WorkerStatement,
+): { columns: string[]; rows: WorkerValue[][] } {
   const prepared = database.prepare(statement.sql);
   try {
     const params = decodeParams(statement.params);
@@ -187,7 +190,7 @@ function query(
       prepared.bind(params);
     }
     const columns = prepared.getColumnNames();
-    const rows: BridgeValue[][] = [];
+    const rows: WorkerValue[][] = [];
     while (prepared.step()) {
       rows.push((prepared.get([]) as SqlValue[]).map(encodeValue));
     }
@@ -197,7 +200,7 @@ function query(
   }
 }
 
-function decodeParams(params: BridgeValue[] | undefined): SqlValue[] {
+function decodeParams(params: WorkerValue[] | undefined): SqlValue[] {
   return (params ?? []).map(value => {
     if (
       value !== null &&
@@ -215,7 +218,7 @@ function decodeParams(params: BridgeValue[] | undefined): SqlValue[] {
   });
 }
 
-function encodeValue(value: SqlValue): BridgeValue {
+function encodeValue(value: SqlValue): WorkerValue {
   if (typeof value === 'bigint') {
     return value >= BigInt(Number.MIN_SAFE_INTEGER) &&
       value <= BigInt(Number.MAX_SAFE_INTEGER)

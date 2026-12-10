@@ -86,7 +86,7 @@ export interface SqliteDatabase {
   /**
    * Change the encryption key of a database opened with `encryptionKey`.
    *
-   * Only available on Android and iOS, with SQLCipher enabled.
+   * Available where `encryptionKey` is (see `OpenOptions.encryptionKey`). Keep the old key until this resolves.
    *
    * @since 9.0.0
    */
@@ -185,8 +185,8 @@ export interface OpenOptions extends DatabaseLocation {
    * Encrypt the database with this key (SQLCipher). An existing database opens only with the key it was created
    * with. Keep the key in secure storage: without it the data cannot be read.
    *
-   * Only available on Android and iOS, after enabling SQLCipher in the app (see the README). Other platforms, and
-   * builds without SQLCipher, reject with `ENCRYPTION_UNAVAILABLE`.
+   * Available on iOS, and on Android after adding SQLCipher to the app (see the README). The web, Electron and
+   * Android builds without SQLCipher reject with `ENCRYPTION_UNAVAILABLE`.
    *
    * @since 9.0.0
    */
