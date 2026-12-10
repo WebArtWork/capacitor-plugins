@@ -21,6 +21,43 @@ env:
   TURBO_SCM_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
 
 jobs:
+  changeset:
+    name: Changeset
+    # Every pull request that changes what ships needs a changeset: its text becomes the changelog entry,
+    # linked to the pull request. The release pull request of Changesets consumes them, so it is skipped.
+    if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'changeset-release/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check for a changeset
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
+          shipped="$(echo "$changed" | grep -E '^packages/[^/]+/(src/|android/src/main/|android/build\.gradle$|ios/(Plugin|Sources)/|Package\.swift$|[^/]+\.podspec$|package\.json$)' || true)"
+          changesets="$(git diff --name-only --diff-filter=A "$BASE_SHA"...HEAD -- '.changeset/*.md' | grep -v '^\.changeset/README\.md$' || true)"
+
+          if [ -n "$changesets" ]; then
+            {
+              echo "## Changes in this pull request"
+              for file in $changesets; do
+                echo
+                awk 'n >= 2; /^---$/ { n++ }' "$file"
+              done
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ -n "$shipped" ]; then
+            echo "::error::This pull request changes a published package but has no changeset. Run 'npm run changeset' and describe the change for apps, or 'npx changeset --empty' if it releases nothing."
+            echo "$shipped"
+            exit 1
+          fi
+
+          echo "No published files changed; no changeset needed."
   build-android:
     name: Build Android platform
     runs-on: ubuntu-latest

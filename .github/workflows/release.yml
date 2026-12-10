@@ -41,5 +41,9 @@ jobs:
           version-script: npm run changeset:version
           commit-message: 'chore(release): publish'
           pr-title: 'chore(release): publish'
+          # A tag and a GitHub Release per package version; the release notes are the CHANGELOG.md entry, with
+          # links to the pull requests.
+          create-github-releases: true
+          push-git-tags: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

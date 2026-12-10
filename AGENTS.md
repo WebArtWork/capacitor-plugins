@@ -58,15 +58,45 @@ The major version of every package is the Capacitor major it supports (owner dec
 ## Changes and releases
 
 - Branch `master`. Conventional commit messages, no Co-Authored-By or other AI attribution.
-- Every change to a package comes with a changeset (`npm run changeset`); breaking changes also update
-  `BREAKING.md`.
-- Releases: Changesets keeps one "chore(release): publish" pull request. Merging it publishes to npm and
-  creates tags and GitHub releases; only the owner merges it. Do not tag or publish by hand.
 - npm publishing uses trusted publishing (OIDC) from `.github/workflows/release.yml`; there is no npm
   token in the repository secrets. npm only allows trusted publishing on a package that exists, so a new
   package's first version is published by hand with `NPM_TOKEN` (owner's call), after which its trusted
   publisher is set to this repository and `release.yml`.
 - Every pull request gets preview builds from pkg.pr.new (the `preview` job in `ci.yml`).
+
+## Pull requests and releases (agents open them)
+
+Follow `CONTRIBUTING.md`; this is the checklist for agents. The owner reviews and merges; agents never merge a
+pull request, never merge the release pull request and never tag or publish by hand unless the owner asks.
+
+1. `git switch master && git pull`, then `git switch -c <type>/<package>-<topic>` (`fix/`, `feat/`, `docs/`,
+   `chore/`).
+2. Make the change with its tests. Run `npm run build`, `npm run lint` and, for native changes,
+   `npm run verify:android`.
+3. Write the changeset by hand as `.changeset/<package>-<topic>.md` (the interactive `npm run changeset` needs
+   a terminal), one entry per changed package:
+
+   ```md
+   ---
+   '@wawjs/capacitor-example': patch
+   ---
+
+   Android: `getToken(...)` no longer rejects when the network is metered.
+   ```
+
+   `patch` for fixes, `minor` for new options, methods or platform support; `major` only for the Capacitor
+   major upgrade of all packages (see "Versions follow Capacitor"). The text is the changelog entry for app
+   developers: what changes for them and what they must do, in one or two sentences, platform first when only
+   one is affected. Root-only changes (CI, docs) need no changeset; package changes that ship nothing get an
+   empty one (`npx changeset --empty`).
+4. Commit in conventional style (`fix(example): ...`), plain message, then push the branch.
+5. Open the pull request with `gh pr create --base master` and a body that follows
+   `.github/PULL_REQUEST_TEMPLATE.md`: what changes for apps, packages, platforms, migration (or "None."), how
+   it was tested, the checklist. Repeat the changeset text in "What changes for apps".
+6. Watch CI and fix failures on the branch. The Changeset job fails when published package files changed
+   without a changeset.
+7. After the owner merges, the Release workflow opens or updates "chore(release): publish". Check its version
+   bumps and `CHANGELOG.md` entries and tell the owner; merging it releases.
 
 ## Checks before a commit
 
