@@ -48,7 +48,8 @@ jobs:
         run: npm run verify:android
   build-ios:
     name: Build iOS platform
-    runs-on: macos-latest
+    # Our pushes and PRs use the self-hosted Mac; PRs from forks never run there.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'self-hosted' || 'macos-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,6 +59,13 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+      - name: Add the self-hosted Mac's tools to PATH
+        if: runner.environment == 'self-hosted'
+        run: |
+          echo "$HOME/.rbenv/shims" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+          echo "LANG=en_US.UTF-8" >> "$GITHUB_ENV"
+          echo "LC_ALL=en_US.UTF-8" >> "$GITHUB_ENV"
       - name: Install Node.js dependencies
         run: npm ci
       - name: Install CocoaPods dependencies of packages affected by changes
@@ -100,7 +108,8 @@ jobs:
         run: npm run verify:web
   lint:
     name: Lint
-    runs-on: macos-latest
+    # Our pushes and PRs use the self-hosted Mac; PRs from forks never run there.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'self-hosted' || 'macos-latest' }}
     needs: [build-android, build-ios, build-web]
     steps:
       - name: Checkout
