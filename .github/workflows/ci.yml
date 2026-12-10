@@ -1,0 +1,158 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - '**.md'
+      - '.vscode/**'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - '.vscode/**'
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: 24
+  JAVA_VERSION: 21
+  SWIFTLINT_VERSION: 0.65.1
+  SWIFTLINT_SHA256: c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0
+  TURBO_SCM_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+
+jobs:
+  build-android:
+    name: Build Android platform
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Set up Java ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: 'zulu'
+          java-version: ${{ env.JAVA_VERSION }}
+      - name: Install Node.js dependencies
+        run: npm ci
+      - name: Build packages affected by changes
+        if: github.ref != 'refs/heads/master'
+        run: npm run affected:verify:android
+      - name: Build all packages
+        if: github.ref == 'refs/heads/master'
+        run: npm run verify:android
+  build-ios:
+    name: Build iOS platform
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install Node.js dependencies
+        run: npm ci
+      - name: Install CocoaPods dependencies of packages affected by changes
+        if: github.ref != 'refs/heads/master'
+        run: npm run affected:ios:pod:install
+      - name: Install all CocoaPods dependencies
+        if: github.ref == 'refs/heads/master'
+        run: npm run ios:pod:install
+      - name: Install SPM dependencies of packages affected by changes
+        if: github.ref != 'refs/heads/master'
+        run: npm run affected:ios:spm:install
+      - name: Install all SPM dependencies
+        if: github.ref == 'refs/heads/master'
+        run: npm run ios:spm:install
+      - name: Build packages affected by changes
+        if: github.ref != 'refs/heads/master'
+        run: npm run affected:verify:ios
+      - name: Build all packages
+        if: github.ref == 'refs/heads/master'
+        run: npm run verify:ios
+  build-web:
+    name: Build Web platform
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install Node.js dependencies
+        run: npm ci
+      - name: Build packages affected by changes
+        if: github.ref != 'refs/heads/master'
+        run: npm run affected:verify:web
+      - name: Build all packages
+        if: github.ref == 'refs/heads/master'
+        run: npm run verify:web
+  lint:
+    name: Lint
+    runs-on: macos-latest
+    needs: [build-android, build-ios, build-web]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint packages affected by changes
+        if: github.ref != 'refs/heads/master'
+        run: npm run affected:lint
+      - name: Lint all packages
+        if: github.ref == 'refs/heads/master'
+        run: npm run lint
+      # After the package lint: packages lint in parallel, and node-swiftlint writes the config of every
+      # package to the same temp file. Without SwiftLint on the PATH that lint skips the Swift code.
+      - name: Install SwiftLint
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/swiftlint.zip" "https://github.com/realm/SwiftLint/releases/download/${{ env.SWIFTLINT_VERSION }}/portable_swiftlint.zip"
+          echo "${{ env.SWIFTLINT_SHA256 }}  $RUNNER_TEMP/swiftlint.zip" | shasum --algorithm 256 --check
+          unzip -q "$RUNNER_TEMP/swiftlint.zip" swiftlint -d "$RUNNER_TEMP/swiftlint"
+          echo "$RUNNER_TEMP/swiftlint" >> $GITHUB_PATH
+      - name: Lint Swift code
+        run: swiftlint version && npm run swiftlint
+  preview:
+    name: Preview release
+    runs-on: ubuntu-latest
+    needs: [lint]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check for packages
+        id: pkgs
+        run: |
+          if ls packages/*/package.json > /dev/null 2>&1; then echo "has_pkgs=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        if: steps.pkgs.outputs.has_pkgs == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install dependencies
+        if: steps.pkgs.outputs.has_pkgs == 'true'
+        run: npm ci
+      - name: Build all packages
+        if: steps.pkgs.outputs.has_pkgs == 'true'
+        run: npm run verify:web
+      - name: Publish preview packages (pkg.pr.new)
+        if: steps.pkgs.outputs.has_pkgs == 'true'
+        run: npm run release:preview

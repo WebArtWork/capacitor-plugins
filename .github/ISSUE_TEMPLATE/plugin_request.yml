@@ -1,0 +1,11 @@
+name: Plugin request
+description: A new plugin for this repository.
+labels: ['plugin request']
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What the plugin should do
+      description: The native feature, the platforms it needs and any native SDK it would wrap.
+    validations:
+      required: true

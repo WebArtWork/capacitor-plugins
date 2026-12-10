@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+.DS_Store
+.turbo
+
+# VSCode
+.vscode/settings.json
+
+# IntelliJ
+.idea
+
+# Local tool settings
+.claude/settings.local.json
