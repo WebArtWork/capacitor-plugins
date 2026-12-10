@@ -128,7 +128,13 @@ jobs:
           unzip -q "$RUNNER_TEMP/swiftlint.zip" swiftlint -d "$RUNNER_TEMP/swiftlint"
           echo "$RUNNER_TEMP/swiftlint" >> $GITHUB_PATH
       - name: Lint Swift code
-        run: swiftlint version && npm run swiftlint
+        run: |
+          # SwiftLint fails when it finds no Swift files, as long as no package has iOS code.
+          if [ -z "$(find packages -name '*.swift' -not -path '*/node_modules/*' -print -quit)" ]; then
+            echo "No Swift code in packages, skipping."
+            exit 0
+          fi
+          swiftlint version && npm run swiftlint
   preview:
     name: Preview release
     runs-on: ubuntu-latest
