@@ -17,7 +17,8 @@ something should be done, check how that repository does it.
 Start a new plugin with `npm init @capacitor/plugin@latest` inside `packages/`, then align it with the
 packages already here (or with a Capawesome package when this repository has none yet):
 
-- `package.json`: name `@wawjs/capacitor-<name>`, `"publishConfig": { "access": "public" }`, repository
+- `package.json`: name `@wawjs/capacitor-<name>`, version `9.0.0` (see "Versions follow Capacitor"),
+  `"publishConfig": { "access": "public" }`, repository
   `git+https://github.com/WebArtWork/capacitor-plugins.git` with `"directory": "packages/<name>"`, exact
   devDependency versions, `peerDependencies` `@capacitor/core` with the supported major (for example
   `>=9.0.0`), `files` listing everything that is published (`android/src/main/`, `android/build.gradle`,
@@ -40,6 +41,19 @@ Code style follows the Capacitor plugin ecosystem (Ionic Prettier config: 2 spac
 Java 4 spaces, width 140; Ionic ESLint and SwiftLint configs), not the App ITKP app rule of tabs. Plugin
 code is read and contributed to by the Capacitor community, and every plugin generator and upstream
 repository uses this style.
+
+## Versions follow Capacitor
+
+The major version of every package is the Capacitor major it supports (owner decision, 2026-12-10).
+
+- A new package starts at `9.0.0` (or at the current Capacitor major) and declares
+  `"@capacitor/core": ">=<major>.0.0"` as its peer dependency.
+- When Capacitor releases a new major (for example 10.0.0), every package is updated to support it and
+  released as `<major>.0.0` together: one changeset with `major` for all packages, plus a `BREAKING.md`
+  section per package.
+- Between Capacitor majors, changesets use only `minor` (features) and `patch` (fixes). A breaking change
+  to a plugin API waits for the next Capacitor major, or is made backward compatible (deprecate first).
+- `minor` and `patch` numbers are per package; packages only share the major.
 
 ## Changes and releases
 

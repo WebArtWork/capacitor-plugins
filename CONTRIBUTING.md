@@ -34,8 +34,16 @@ Every pull request that changes a package adds a changeset:
 npm run changeset
 ```
 
-Pick the packages, the bump (`major` for breaking changes, `minor` for features, `patch` for fixes) and
-write one line for the changelog. Breaking changes are also described in the package's `BREAKING.md`.
+Pick the packages, the bump (`minor` for features, `patch` for fixes) and write one line for the
+changelog.
+
+## Versions
+
+The major version of every package is the Capacitor major it supports: packages start at `9.0.0` for
+Capacitor 9. When Capacitor releases a new major, all packages are updated and released together as that
+major (`10.0.0` for Capacitor 10), with the changes described in each package's `BREAKING.md`. Between
+Capacitor majors there are no breaking releases; `major` changesets are used only for the Capacitor
+upgrade.
 
 ## Publishing
 

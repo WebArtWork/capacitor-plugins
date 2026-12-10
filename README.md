@@ -20,6 +20,11 @@ npx cap sync
 
 Each plugin's README lists its setup steps and API.
 
+## Versions
+
+A plugin's major version is the Capacitor major it supports: `9.x` works with Capacitor 9, `10.x` with
+Capacitor 10. All plugins move to a new major together when Capacitor does.
+
 ## Preview builds
 
 Every pull request publishes preview builds through [pkg.pr.new](https://pkg.pr.new). The bot comment on
