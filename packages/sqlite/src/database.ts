@@ -10,7 +10,7 @@ import type {
   Statement,
 } from './definitions';
 import { ErrorCode } from './definitions';
-import { createError, decodeValue, encodeParams, quote } from './values';
+import { createError, decodeValue, encodeParams } from './values';
 
 /** Runs tasks one after another; a failed task does not stop the ones after it. */
 class Queue {
@@ -140,7 +140,7 @@ export class Database implements SqliteDatabase {
           ErrorCode.InvalidArgument,
         );
       }
-      await this.statements.execute(`PRAGMA rekey = ${quote(encryptionKey)}`);
+      await this.bridge.rekey({ databaseId: this.databaseId, encryptionKey });
     });
   }
 

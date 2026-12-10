@@ -101,6 +101,13 @@ export class NodeSqliteEngine {
     }
   }
 
+  async rekey(): Promise<void> {
+    throw pluginError(
+      'Encryption is only available on Android and iOS.',
+      'ENCRYPTION_UNAVAILABLE',
+    );
+  }
+
   async deleteDatabase(options: {
     name: string;
     directory?: string;

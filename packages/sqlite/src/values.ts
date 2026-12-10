@@ -69,8 +69,3 @@ export function fromBase64(base64: string): Uint8Array {
   }
   return bytes;
 }
-
-/** Quotes a string as an SQL literal. */
-export function quote(value: string): string {
-  return `'${value.replace(/'/g, "''")}'`;
-}

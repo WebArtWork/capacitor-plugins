@@ -17,6 +17,7 @@ class WawjsSqlite {
       'run',
       'query',
       'batch',
+      'rekey',
       'deleteDatabase',
       'getSqliteVersion',
     ],
@@ -50,6 +51,10 @@ class WawjsSqlite {
 
   batch(options: Parameters<NodeSqliteEngine['batch']>[0]) {
     return this.engine.batch(options);
+  }
+
+  rekey() {
+    return this.engine.rekey();
   }
 
   deleteDatabase(options: Parameters<NodeSqliteEngine['deleteDatabase']>[0]) {

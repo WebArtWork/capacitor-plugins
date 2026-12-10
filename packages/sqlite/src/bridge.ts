@@ -36,6 +36,8 @@ export interface SqliteBridge {
     databaseId: string;
     statements: BridgeStatement[];
   }): Promise<{ results: RunResult[] }>;
+  /** Changes the encryption key of a database opened with a key (SQLCipher). */
+  rekey(options: { databaseId: string; encryptionKey: string }): Promise<void>;
   deleteDatabase(options: { name: string; directory?: string }): Promise<void>;
   getSqliteVersion(): Promise<{ version: string }>;
 }

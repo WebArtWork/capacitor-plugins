@@ -64,6 +64,13 @@ export class SqliteWeb extends WebPlugin implements SqliteBridge {
     return this.call('batch', options);
   }
 
+  async rekey(): Promise<void> {
+    throw createError(
+      'Encryption is only available on Android and iOS.',
+      'ENCRYPTION_UNAVAILABLE',
+    );
+  }
+
   deleteDatabase(options: { name: string; directory?: string }): Promise<void> {
     if (options.directory !== undefined) {
       return Promise.reject(
