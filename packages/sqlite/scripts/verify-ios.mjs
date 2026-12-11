@@ -20,9 +20,19 @@ function xcodebuild(args) {
   execFileSync('xcodebuild', [...args, ...privatePaths], { stdio: 'inherit' });
 }
 
-xcodebuild(['build', '-scheme', scheme, '-destination', 'generic/platform=iOS']);
+xcodebuild([
+  'build',
+  '-scheme',
+  scheme,
+  '-destination',
+  'generic/platform=iOS',
+]);
 
-const devices = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], { encoding: 'utf8' }));
+const devices = JSON.parse(
+  execFileSync('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], {
+    encoding: 'utf8',
+  }),
+);
 const iphone = Object.entries(devices.devices)
   .filter(([runtime]) => runtime.includes('iOS'))
   .sort(([a], [b]) => b.localeCompare(a, undefined, { numeric: true }))
