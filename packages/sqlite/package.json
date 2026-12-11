@@ -40,7 +40,7 @@
   ],
   "scripts": {
     "verify": "npm run verify:ios && npm run verify:android && npm run verify:web",
-    "verify:ios": "xcodebuild -scheme WawjsCapacitorSqlite -destination generic/platform=iOS -derivedDataPath build/DerivedData && node scripts/test-ios.mjs",
+    "verify:ios": "node scripts/verify-ios.mjs",
     "verify:android": "cd android && ./gradlew clean build test && cd ..",
     "verify:web": "npm run build && npm test",
     "lint": "npm run eslint && npm run prettier -- --check && npm run swiftlint -- lint",
@@ -54,7 +54,7 @@
     "test": "vitest run",
     "watch": "tsc --watch",
     "ios:pod:install": "echo \"The package builds with Swift Package Manager; no CocoaPods project.\"",
-    "ios:spm:install": "swift package resolve",
+    "ios:spm:install": "xcodebuild -resolvePackageDependencies -scheme WawjsCapacitorSqlite -derivedDataPath build/DerivedData",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
