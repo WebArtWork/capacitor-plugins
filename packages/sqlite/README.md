@@ -105,8 +105,8 @@ backups in the app if the data can be downloaded again.
 
 ### Web
 
-The plugin runs SQLite in a worker that the app's bundler builds from the package (Angular CLI, Vite and
-webpack 5 support `new Worker(new URL(...), import.meta.url)`). With Vite, exclude the SQLite package from
+The plugin runs SQLite in a worker that the app's bundler builds from the package (Vite and webpack 5
+support `new Worker(new URL(...), import.meta.url)` in packages). With Vite, exclude the SQLite package from
 dependency optimization:
 
 ```ts
@@ -115,6 +115,28 @@ export default defineConfig({
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
 });
 ```
+
+The Angular CLI builds workers only from the app's own code and does not copy `sqlite3.wasm`, so an Angular
+app starts the worker itself:
+
+```ts
+// src/app/sqlite.worker.ts
+import '@wawjs/capacitor-sqlite/dist/esm/web-worker.js';
+```
+
+```ts
+// src/main.ts, before bootstrapApplication(...)
+import { configureWeb } from '@wawjs/capacitor-sqlite';
+
+configureWeb({
+  createWorker: () => new Worker(new URL('./app/sqlite.worker', import.meta.url), { type: 'module' }),
+});
+```
+
+Then set `"webWorkerTsConfig"` in `angular.json` (a `tsconfig.worker.json` that includes `src/**/*.worker.ts`
+with the `webworker` lib) and copy the WebAssembly file next to the worker bundle with an asset entry:
+`{ "glob": "sqlite3.wasm", "input": "node_modules/@sqlite.org/sqlite-wasm/dist", "output": "/" }`. The demo
+app [WebArtWork/capacitor-app](https://github.com/WebArtWork/capacitor-app) does exactly this.
 
 Databases are stored in the origin private file system with SQLite's `opfs-sahpool` storage, which needs no
 special headers but lets only one browser tab use the databases at a time. For several tabs, use `opfs`,
