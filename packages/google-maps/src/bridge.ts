@@ -53,6 +53,12 @@ export interface BridgeMarker {
   icon?: string;
   anchorX: number;
   anchorY: number;
+  /**
+   * Draw the icon this many CSS pixels away from its position (right and down), at every zoom. Used to spread
+   * markers on the same spot. The native side moves the anchor by the offset divided by the icon's size.
+   */
+  offsetX: number;
+  offsetY: number;
   title?: string;
   snippet?: string;
   zIndex: number;
@@ -71,6 +77,13 @@ export interface BridgeMarkersCall {
   /** Full marker states: the native side applies every field. */
   update: BridgeMarker[];
   remove: string[];
+  /**
+   * Markers to hide because they are in a cluster, and markers to show again. Applied after `add`, `update` and
+   * `remove`. A hidden marker stays on the map, so showing it again is cheap. A marker is drawn when its own
+   * `visible` is `true` and it is not hidden.
+   */
+  hide: string[];
+  show: string[];
   /** Animate position changes in `update` for this many milliseconds. `0`: no animation. */
   animationDuration: number;
 }

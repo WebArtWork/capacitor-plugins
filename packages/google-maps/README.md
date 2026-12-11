@@ -165,6 +165,48 @@ position: `getMarker(id)` returns it, and the next `setMarkers` compares against
 - While its icon loads, a marker stays hidden; if the icon fails, the marker shows the default pin and the map sends
   `iconError`.
 
+### Clustering
+
+```ts
+await map.setMarkerLayout({
+  clustering: { radius: 60, maxZoom: 16, color: '#0B8043' },
+});
+map.on('clusterClick', ({ cluster }) => console.log(cluster.count, cluster.markers));
+```
+
+Markers closer than `radius` CSS pixels on screen join a cluster, drawn as a circle with the count. Tapping a cluster
+zooms to its markers (turn it off with `zoomOnClick: false`). Above `maxZoom` every marker shows on its own. A marker
+with `cluster: false` never joins one. Clustering can also be set when the map is created
+(`GoogleMap.create({ ..., markerLayout: { clustering: true } })`).
+
+For your own look, return any icon from `icon`; it gets the cluster's markers, so it can show your own data:
+
+```ts
+clustering: {
+  icon: ({ count, markers }) => ({
+    svg: myBadge(count, markers.some(m => m.data.urgent)),
+    size: { width: 40, height: 40 },
+    anchor: { x: 0.5, y: 0.5 },
+  }),
+}
+```
+
+Clusters are computed by the plugin in JavaScript, the same way on every platform (the hierarchical greedy method of
+Supercluster): zooming in only splits clusters and zooming out only merges them, and they change only when the
+markers or the whole-number zoom change, not while panning. Markers in a cluster stay on the native map, hidden, so a
+cluster opens without sending them again.
+
+### Markers on the same spot
+
+Markers closer than 1 meter (several shops in one building, orders to one address) are spread around their spot on
+screen, about 40 CSS pixels apart: in a ring for up to 8 markers, in a spiral for more. This is on by default.
+
+- Only the drawing moves, by the same number of pixels at every zoom. `position` and every event keep the real
+  coordinates, and a spread marker dropped after a drag gets the position where the user dropped it.
+- With clustering on, markers on one spot are a cluster up to `maxZoom` and spread above it.
+- Change the distance or the spacing with `setMarkerLayout({ sameSpot: { distance: 5, spacing: 32 } })`, or turn
+  spreading off with `sameSpot: false`.
+
 ### HTML over the map
 
 Anything drawn over the map element (a floating button, a bottom sheet, a search bar) gets its own touches: the
@@ -187,6 +229,7 @@ The native side only sends the events the app listens to, so `cameraMove` costs 
 
 - Marker ids are chosen by the app (`id`), and every marker method takes a list.
 - Icons are one `icon` field: `{ url }`, `{ svg }` or `{ pin }`, with `size` and `anchor`.
+- Clustering is built in (`setMarkerLayout({ clustering: true })`), and markers on the same spot are spread out.
 - Events use `map.on(name, handler)`; every event of a marker carries the marker with its `data`.
 - The map element must be transparent on Android and iOS; the plugin makes its ancestors transparent for you.
 
@@ -216,12 +259,12 @@ The plugin's entry point: `GoogleMap.create(...)`.
 ### create(...)
 
 ```typescript
-create<T = unknown>(options: CreateMapOptions) => Promise<GoogleMapInstance<T>>
+create<T = unknown>(options: CreateMapOptions<T>) => Promise<GoogleMapInstance<T>>
 ```
 
-| Param         | Type                                                          |
-| ------------- | ------------------------------------------------------------- |
-| **`options`** | <code><a href="#createmapoptions">CreateMapOptions</a></code> |
+| Param         | Type                                                                   |
+| ------------- | ---------------------------------------------------------------------- |
+| **`options`** | <code><a href="#createmapoptions">CreateMapOptions</a>&lt;T&gt;</code> |
 
 **Returns:** <code>Promise&lt;<a href="#googlemapinstance">GoogleMapInstance</a>&lt;T&gt;&gt;</code>
 
@@ -239,23 +282,24 @@ A map created with `GoogleMap.create()`. `T` is the type of the markers' `data`.
 | -------- | ------------------- |
 | **`id`** | <code>string</code> |
 
-| Method            | Signature                                                                                                                                                                                               | Description                                                                                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **setOptions**    | (options: <a href="#mapoptions">MapOptions</a>) =&gt; Promise&lt;void&gt;                                                                                                                               |                                                                                                                                                                        |
-| **setCamera**     | (update: <a href="#cameraupdate">CameraUpdate</a>) =&gt; Promise&lt;void&gt;                                                                                                                            | Resolves when the camera arrives (after the animation, if any).                                                                                                        |
-| **getCamera**     | () =&gt; Promise&lt;<a href="#cameraposition">CameraPosition</a>&gt;                                                                                                                                    |                                                                                                                                                                        |
-| **fitBounds**     | (bounds: <a href="#latlngbounds">LatLngBounds</a>, options?: <a href="#fitboundsoptions">FitBoundsOptions</a> \| undefined) =&gt; Promise&lt;void&gt;                                                   |                                                                                                                                                                        |
-| **getBounds**     | () =&gt; Promise&lt;<a href="#latlngbounds">LatLngBounds</a>&gt;                                                                                                                                        |                                                                                                                                                                        |
-| **addMarkers**    | (markers: <a href="#marker">Marker</a>&lt;T&gt;[]) =&gt; Promise&lt;void&gt;                                                                                                                            | Adds markers in one call. Rejects when an id is already on the map; nothing is added then.                                                                             |
-| **updateMarkers** | (updates: <a href="#markerupdate">MarkerUpdate</a>&lt;T&gt;[], options?: <a href="#updatemarkersoptions">UpdateMarkersOptions</a> \| undefined) =&gt; Promise&lt;void&gt;                               | Changes markers in one call. Rejects when an id is not on the map; nothing changes then.                                                                               |
-| **removeMarkers** | (ids: string[]) =&gt; Promise&lt;void&gt;                                                                                                                                                               | Removes markers in one call. Unknown ids are ignored.                                                                                                                  |
-| **setMarkers**    | (markers: <a href="#marker">Marker</a>&lt;T&gt;[], options?: <a href="#updatemarkersoptions">UpdateMarkersOptions</a> \| undefined) =&gt; Promise&lt;void&gt;                                           | Makes the map show exactly these markers: adds the new ids, updates the changed ones and removes the rest, in one call.                                                |
-| **clearMarkers**  | () =&gt; Promise&lt;void&gt;                                                                                                                                                                            |                                                                                                                                                                        |
-| **getMarker**     | (id: string) =&gt; <a href="#marker">Marker</a>&lt;T&gt; \| undefined                                                                                                                                   |                                                                                                                                                                        |
-| **getMarkers**    | () =&gt; <a href="#marker">Marker</a>&lt;T&gt;[]                                                                                                                                                        |                                                                                                                                                                        |
-| **on**            | &lt;K extends keyof <a href="#mapevents">MapEvents</a>&lt;T&gt;&gt;(event: K, handler: (event: <a href="#mapevents">MapEvents</a>&lt;T&gt;[K]) =&gt; void) =&gt; <a href="#maplistener">MapListener</a> |                                                                                                                                                                        |
-| **refreshLayout** | () =&gt; void                                                                                                                                                                                           | Measures the element again. The plugin follows size, position and scroll changes by itself; call this after a change it cannot see, such as a CSS transform animation. |
-| **destroy**       | () =&gt; Promise&lt;void&gt;                                                                                                                                                                            | Removes the map and its listeners.                                                                                                                                     |
+| Method              | Signature                                                                                                                                                                                               | Description                                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **setOptions**      | (options: <a href="#mapoptions">MapOptions</a>) =&gt; Promise&lt;void&gt;                                                                                                                               |                                                                                                                                                                        |
+| **setCamera**       | (update: <a href="#cameraupdate">CameraUpdate</a>) =&gt; Promise&lt;void&gt;                                                                                                                            | Resolves when the camera arrives (after the animation, if any).                                                                                                        |
+| **getCamera**       | () =&gt; Promise&lt;<a href="#cameraposition">CameraPosition</a>&gt;                                                                                                                                    |                                                                                                                                                                        |
+| **fitBounds**       | (bounds: <a href="#latlngbounds">LatLngBounds</a>, options?: <a href="#fitboundsoptions">FitBoundsOptions</a> \| undefined) =&gt; Promise&lt;void&gt;                                                   |                                                                                                                                                                        |
+| **getBounds**       | () =&gt; Promise&lt;<a href="#latlngbounds">LatLngBounds</a>&gt;                                                                                                                                        |                                                                                                                                                                        |
+| **addMarkers**      | (markers: <a href="#marker">Marker</a>&lt;T&gt;[]) =&gt; Promise&lt;void&gt;                                                                                                                            | Adds markers in one call. Rejects when an id is already on the map; nothing is added then.                                                                             |
+| **updateMarkers**   | (updates: <a href="#markerupdate">MarkerUpdate</a>&lt;T&gt;[], options?: <a href="#updatemarkersoptions">UpdateMarkersOptions</a> \| undefined) =&gt; Promise&lt;void&gt;                               | Changes markers in one call. Rejects when an id is not on the map; nothing changes then.                                                                               |
+| **removeMarkers**   | (ids: string[]) =&gt; Promise&lt;void&gt;                                                                                                                                                               | Removes markers in one call. Unknown ids are ignored.                                                                                                                  |
+| **setMarkers**      | (markers: <a href="#marker">Marker</a>&lt;T&gt;[], options?: <a href="#updatemarkersoptions">UpdateMarkersOptions</a> \| undefined) =&gt; Promise&lt;void&gt;                                           | Makes the map show exactly these markers: adds the new ids, updates the changed ones and removes the rest, in one call.                                                |
+| **clearMarkers**    | () =&gt; Promise&lt;void&gt;                                                                                                                                                                            |                                                                                                                                                                        |
+| **getMarker**       | (id: string) =&gt; <a href="#marker">Marker</a>&lt;T&gt; \| undefined                                                                                                                                   |                                                                                                                                                                        |
+| **getMarkers**      | () =&gt; <a href="#marker">Marker</a>&lt;T&gt;[]                                                                                                                                                        |                                                                                                                                                                        |
+| **setMarkerLayout** | (options: <a href="#markerlayoutoptions">MarkerLayoutOptions</a>&lt;T&gt;) =&gt; Promise&lt;void&gt;                                                                                                    | Turns clustering and the spreading of markers on the same spot on or off, or changes their options.                                                                    |
+| **on**              | &lt;K extends keyof <a href="#mapevents">MapEvents</a>&lt;T&gt;&gt;(event: K, handler: (event: <a href="#mapevents">MapEvents</a>&lt;T&gt;[K]) =&gt; void) =&gt; <a href="#maplistener">MapListener</a> |                                                                                                                                                                        |
+| **refreshLayout**   | () =&gt; void                                                                                                                                                                                           | Measures the element again. The plugin follows size, position and scroll changes by itself; call this after a change it cannot see, such as a CSS transform animation. |
+| **destroy**         | () =&gt; Promise&lt;void&gt;                                                                                                                                                                            | Removes the map and its listeners.                                                                                                                                     |
 
 
 #### MapOptions
@@ -382,6 +426,7 @@ One rule of a JSON map style, as Google documents it for all three platforms.
 | **`flat`**      | <code>boolean</code>                              | Lie flat on the map (rotates and tilts with it) instead of facing the camera. Default: `false`. |
 | **`draggable`** | <code>boolean</code>                              | Default: `false`.                                                                               |
 | **`visible`**   | <code>boolean</code>                              | Default: `true`.                                                                                |
+| **`cluster`**   | <code>boolean</code>                              | Can join a cluster when clustering is on. Default: `true`.                                      |
 | **`data`**      | <code>T</code>                                    | Any data of the app. It stays in JavaScript and comes back with the marker's events.            |
 
 
@@ -443,6 +488,52 @@ A map pin drawn by the plugin. It looks the same on every platform.
 | **`animate`** | <code>boolean \| <a href="#animationoptions">AnimationOptions</a></code> | Animate position changes. |
 
 
+#### MarkerLayoutOptions
+
+| Prop             | Type                                                                          | Description                                                          |
+| ---------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| **`clustering`** | <code>boolean \| <a href="#clusteroptions">ClusterOptions</a>&lt;T&gt;</code> | Default: off. `true` uses the default options.                       |
+| **`sameSpot`**   | <code>boolean \| <a href="#samespotoptions">SameSpotOptions</a></code>        | Default: on. `false` lets markers on the same spot cover each other. |
+
+
+#### ClusterOptions
+
+Markers close together on screen join a cluster: one icon with their count. Clusters are computed by the plugin
+in JavaScript, the same way on every platform, and only change when the markers or the whole-number zoom change.
+
+| Prop              | Type                                                                                                                     | Description                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`radius`**      | <code>number</code>                                                                                                      | Markers closer than this on screen, in CSS pixels, form a cluster. Default: `60`.                                                                             |
+| **`minMarkers`**  | <code>number</code>                                                                                                      | The fewest markers that form a cluster. Default: `2`.                                                                                                         |
+| **`maxZoom`**     | <code>number</code>                                                                                                      | The highest zoom with clusters. Above it every marker shows on its own. Default: `16`.                                                                        |
+| **`zoomOnClick`** | <code>boolean</code>                                                                                                     | Tapping a cluster zooms the map to its markers. Default: `true`.                                                                                              |
+| **`color`**       | <code>string</code>                                                                                                      | Fill of the default cluster icon. Default: `'#1A73E8'`.                                                                                                       |
+| **`textColor`**   | <code>string</code>                                                                                                      | Color of the count on the default cluster icon. Default: `'#FFFFFF'`.                                                                                         |
+| **`icon`**        | <code>((cluster: <a href="#markercluster">MarkerCluster</a>&lt;T&gt;) =&gt; <a href="#markericon">MarkerIcon</a>)</code> | The icon of a cluster, instead of the default circle with the count. Called again whenever a cluster changes; icons that come out the same are rendered once. |
+| **`zIndex`**      | <code>number</code>                                                                                                      | Default: `1000`, above markers with a lower `zIndex`.                                                                                                         |
+
+
+#### MarkerCluster
+
+| Prop           | Type                                                  | Description                |
+| -------------- | ----------------------------------------------------- | -------------------------- |
+| **`position`** | <code><a href="#latlng">LatLng</a></code>             | The centre of its markers. |
+| **`count`**    | <code>number</code>                                   |                            |
+| **`bounds`**   | <code><a href="#latlngbounds">LatLngBounds</a></code> |                            |
+| **`markers`**  | <code><a href="#marker">Marker</a>&lt;T&gt;[]</code>  |                            |
+
+
+#### SameSpotOptions
+
+Markers on the same spot (closer than `distance` meters) are spread around it on screen, so each one can be seen
+and tapped. Only the drawing moves, by a fixed number of pixels at every zoom: positions and events stay real.
+
+| Prop           | Type                | Description                                                               |
+| -------------- | ------------------- | ------------------------------------------------------------------------- |
+| **`distance`** | <code>number</code> | Markers closer than this, in meters, are on the same spot. Default: `1`.  |
+| **`spacing`**  | <code>number</code> | About how far apart the spread markers are, in CSS pixels. Default: `40`. |
+
+
 #### MapListener
 
 | Method     | Signature     |
@@ -452,21 +543,22 @@ A map pin drawn by the plugin. It looks the same on every platform.
 
 #### MapEvents
 
-| Prop                        | Type                                                                  | Description                                          |
-| --------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------- |
-| **`click`**                 | <code><a href="#mapclickevent">MapClickEvent</a></code>               |                                                      |
-| **`longClick`**             | <code><a href="#mapclickevent">MapClickEvent</a></code>               |                                                      |
-| **`cameraMoveStart`**       | <code><a href="#cameramovestartevent">CameraMoveStartEvent</a></code> |                                                      |
-| **`cameraMove`**            | <code><a href="#cameraevent">CameraEvent</a></code>                   | Fires at most once per frame while the camera moves. |
-| **`cameraIdle`**            | <code><a href="#cameraidleevent">CameraIdleEvent</a></code>           |                                                      |
-| **`markerClick`**           | <code><a href="#markerevent">MarkerEvent</a>&lt;T&gt;</code>          |                                                      |
-| **`markerDragStart`**       | <code><a href="#markerdragevent">MarkerDragEvent</a>&lt;T&gt;</code>  |                                                      |
-| **`markerDrag`**            | <code><a href="#markerdragevent">MarkerDragEvent</a>&lt;T&gt;</code>  |                                                      |
-| **`markerDragEnd`**         | <code><a href="#markerdragevent">MarkerDragEvent</a>&lt;T&gt;</code>  |                                                      |
-| **`infoWindowClick`**       | <code><a href="#markerevent">MarkerEvent</a>&lt;T&gt;</code>          |                                                      |
-| **`poiClick`**              | <code><a href="#poiclickevent">PoiClickEvent</a></code>               |                                                      |
-| **`myLocationButtonClick`** | <code><a href="#record">Record</a>&lt;string, never&gt;</code>        |                                                      |
-| **`iconError`**             | <code><a href="#iconerrorevent">IconErrorEvent</a></code>             |                                                      |
+| Prop                        | Type                                                                     | Description                                                                               |
+| --------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| **`click`**                 | <code><a href="#mapclickevent">MapClickEvent</a></code>                  |                                                                                           |
+| **`longClick`**             | <code><a href="#mapclickevent">MapClickEvent</a></code>                  |                                                                                           |
+| **`cameraMoveStart`**       | <code><a href="#cameramovestartevent">CameraMoveStartEvent</a></code>    |                                                                                           |
+| **`cameraMove`**            | <code><a href="#cameraevent">CameraEvent</a></code>                      | Fires at most once per frame while the camera moves.                                      |
+| **`cameraIdle`**            | <code><a href="#cameraidleevent">CameraIdleEvent</a></code>              |                                                                                           |
+| **`markerClick`**           | <code><a href="#markerevent">MarkerEvent</a>&lt;T&gt;</code>             |                                                                                           |
+| **`clusterClick`**          | <code><a href="#clusterclickevent">ClusterClickEvent</a>&lt;T&gt;</code> | A cluster was tapped. With `zoomOnClick` (the default) the map also zooms to its markers. |
+| **`markerDragStart`**       | <code><a href="#markerdragevent">MarkerDragEvent</a>&lt;T&gt;</code>     |                                                                                           |
+| **`markerDrag`**            | <code><a href="#markerdragevent">MarkerDragEvent</a>&lt;T&gt;</code>     |                                                                                           |
+| **`markerDragEnd`**         | <code><a href="#markerdragevent">MarkerDragEvent</a>&lt;T&gt;</code>     |                                                                                           |
+| **`infoWindowClick`**       | <code><a href="#markerevent">MarkerEvent</a>&lt;T&gt;</code>             |                                                                                           |
+| **`poiClick`**              | <code><a href="#poiclickevent">PoiClickEvent</a></code>                  |                                                                                           |
+| **`myLocationButtonClick`** | <code><a href="#record">Record</a>&lt;string, never&gt;</code>           |                                                                                           |
+| **`iconError`**             | <code><a href="#iconerrorevent">IconErrorEvent</a></code>                |                                                                                           |
 
 
 #### MapClickEvent
@@ -505,6 +597,13 @@ A map pin drawn by the plugin. It looks the same on every platform.
 | **`marker`** | <code><a href="#marker">Marker</a>&lt;T&gt;</code> |
 
 
+#### ClusterClickEvent
+
+| Prop          | Type                                                             |
+| ------------- | ---------------------------------------------------------------- |
+| **`cluster`** | <code><a href="#markercluster">MarkerCluster</a>&lt;T&gt;</code> |
+
+
 #### MarkerDragEvent
 
 | Prop           | Type                                               |
@@ -532,13 +631,14 @@ A map pin drawn by the plugin. It looks the same on every platform.
 
 #### CreateMapOptions
 
-| Prop                       | Type                                              | Description                                                                                                                                                                                                                                                                                                |
-| -------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`id`**                   | <code>string</code>                               | A unique id for the map. Creating a second map with the same id fails.                                                                                                                                                                                                                                     |
-| **`element`**              | <code>HTMLElement</code>                          | The element the map fills. It must have a size. On Android and iOS the native map is drawn under the WebView where this element is, so the element and the elements behind it must be transparent: the plugin makes the element's ancestors transparent while the map exists (see `transparentAncestors`). |
-| **`apiKey`**               | <code>string</code>                               | The Google Maps API key for the web and iOS. Android reads its key from `AndroidManifest.xml` (see the README).                                                                                                                                                                                            |
-| **`options`**              | <code><a href="#mapoptions">MapOptions</a></code> |                                                                                                                                                                                                                                                                                                            |
-| **`transparentAncestors`** | <code>boolean</code>                              | Make the element's ancestors (`html` and `body` included) transparent while the map exists, so the native map under the WebView shows through. Their inline background is restored on `destroy()`. Default: `true`.                                                                                        |
+| Prop                       | Type                                                                         | Description                                                                                                                                                                                                                                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`id`**                   | <code>string</code>                                                          | A unique id for the map. Creating a second map with the same id fails.                                                                                                                                                                                                                                     |
+| **`element`**              | <code>HTMLElement</code>                                                     | The element the map fills. It must have a size. On Android and iOS the native map is drawn under the WebView where this element is, so the element and the elements behind it must be transparent: the plugin makes the element's ancestors transparent while the map exists (see `transparentAncestors`). |
+| **`apiKey`**               | <code>string</code>                                                          | The Google Maps API key for the web and iOS. Android reads its key from `AndroidManifest.xml` (see the README).                                                                                                                                                                                            |
+| **`options`**              | <code><a href="#mapoptions">MapOptions</a></code>                            |                                                                                                                                                                                                                                                                                                            |
+| **`transparentAncestors`** | <code>boolean</code>                                                         | Make the element's ancestors (`html` and `body` included) transparent while the map exists, so the native map under the WebView shows through. Their inline background is restored on `destroy()`. Default: `true`.                                                                                        |
+| **`markerLayout`**         | <code><a href="#markerlayoutoptions">MarkerLayoutOptions</a>&lt;T&gt;</code> | Clustering and markers on the same spot. Can be changed later with `setMarkerLayout()`.                                                                                                                                                                                                                    |
 
 
 ### Type Aliases
@@ -548,9 +648,7 @@ A map pin drawn by the plugin. It looks the same on every platform.
 
 Make all properties in T optional
 
-<code>{
- [P in keyof T]?: T[P];
- }</code>
+<code>{ [P in keyof T]?: T[P]; }</code>
 
 
 #### MapType
@@ -562,9 +660,7 @@ Make all properties in T optional
 
 Construct a type with a set of properties K of type T
 
-<code>{
- [P in K]: T;
- }</code>
+<code>{ [P in K]: T; }</code>
 
 
 #### ColorScheme
@@ -588,9 +684,7 @@ The fields of a marker to change. A field set to `undefined` keeps its value.
 
 From T, pick a set of properties whose keys are in the union K
 
-<code>{
- [P in K]: T[P];
- }</code>
+<code>{ [P in K]: T[P]; }</code>
 
 
 #### Omit

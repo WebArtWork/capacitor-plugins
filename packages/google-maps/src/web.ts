@@ -24,6 +24,8 @@ interface WebMarker {
   state: BridgeMarker;
   element: google.maps.marker.AdvancedMarkerElement;
   animation?: number;
+  /** Inside a cluster. */
+  hidden?: boolean;
 }
 
 interface WebMap {
@@ -206,6 +208,21 @@ export class GoogleMapsWeb extends WebPlugin implements GoogleMapsBridge {
       const marker = state.markers.get(spec.id);
       if (marker) {
         this.updateMarker(call.id, state, marker, spec, call.animationDuration);
+      }
+    }
+    for (const [ids, hidden] of [
+      [call.hide, true],
+      [call.show, false],
+    ] as const) {
+      for (const id of ids) {
+        const marker = state.markers.get(id);
+        if (marker) {
+          marker.hidden = hidden;
+          marker.element.map = isShown(marker) ? state.map : null;
+          if (hidden && state.infoWindowMarker === id) {
+            state.infoWindow?.close();
+          }
+        }
       }
     }
   }
@@ -437,7 +454,7 @@ export class GoogleMapsWeb extends WebPlugin implements GoogleMapsBridge {
       content.style.transform = transformOf(spec);
       content.style.transformOrigin = `${spec.anchorX * 100}% ${spec.anchorY * 100}%`;
     }
-    element.map = spec.visible ? state.map : null;
+    element.map = isShown(marker) ? state.map : null;
   }
 
   private content(
@@ -626,12 +643,23 @@ function positionOf(
  * rotates around it.
  */
 export function transformOf(
-  spec: Pick<BridgeMarker, 'anchorX' | 'anchorY' | 'rotation'>,
+  spec: Pick<
+    BridgeMarker,
+    'anchorX' | 'anchorY' | 'rotation' | 'offsetX' | 'offsetY'
+  >,
 ): string {
   const x = (0.5 - spec.anchorX) * 100;
   const y = (1 - spec.anchorY) * 100;
+  const offset =
+    spec.offsetX || spec.offsetY
+      ? `translate(${spec.offsetX}px, ${spec.offsetY}px) `
+      : '';
   const rotate = spec.rotation ? ` rotate(${spec.rotation}deg)` : '';
-  return `translate(${x}%, ${y}%)${rotate}`;
+  return `${offset}translate(${x}%, ${y}%)${rotate}`;
+}
+
+function isShown(marker: WebMarker): boolean {
+  return marker.state.visible && !marker.hidden;
 }
 
 export function imageSource(icon: BridgeIcon): string {

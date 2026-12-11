@@ -8,6 +8,8 @@ final class MapController: NSObject, GMSMapViewDelegate {
         var spec: MarkerSpec
         let marker: GMSMarker
         var iconPending: String?
+        /// Inside a cluster: kept, but off the map.
+        var hidden = false
 
         init(spec: MarkerSpec, marker: GMSMarker) {
             self.spec = spec
@@ -154,7 +156,15 @@ final class MapController: NSObject, GMSMapViewDelegate {
     // MARK: Markers
 
     /// Applies one `applyMarkers` call.
-    func applyMarkers(icons iconsJson: [String: Any], add: [MarkerSpec], update: [MarkerSpec], remove: [String], duration: Int) {
+    func applyMarkers(
+        icons iconsJson: [String: Any],
+        add: [MarkerSpec],
+        update: [MarkerSpec],
+        remove: [String],
+        hide: [String],
+        show: [String],
+        duration: Int
+    ) {
         for (key, value) in iconsJson {
             if let json = value as? [String: Any] {
                 iconSpecs[key] = IconSpec(json: json)
@@ -189,6 +199,16 @@ final class MapController: NSObject, GMSMapViewDelegate {
                 }
             }
         }
+        for id in hide {
+            guard let entry = markers[id] else { continue }
+            entry.hidden = true
+            refreshVisibility(entry)
+        }
+        for id in show {
+            guard let entry = markers[id] else { continue }
+            entry.hidden = false
+            refreshVisibility(entry)
+        }
     }
 
     func destroy() {
@@ -203,7 +223,7 @@ final class MapController: NSObject, GMSMapViewDelegate {
     private func applyMarker(_ entry: MarkerEntry, spec: MarkerSpec, iconChanged: Bool) {
         let marker = entry.marker
         entry.spec = spec
-        marker.groundAnchor = CGPoint(x: spec.anchorX, y: spec.anchorY)
+        // A point of the image: the offset moves the whole image, so the info window follows it unchanged.
         marker.infoWindowAnchor = CGPoint(x: spec.anchorX, y: 0)
         marker.title = spec.title
         marker.snippet = spec.snippet
@@ -215,9 +235,33 @@ final class MapController: NSObject, GMSMapViewDelegate {
         if iconChanged || entry.iconPending != nil {
             setIcon(entry, key: spec.icon)
         }
-        // A marker waiting for its icon stays off the map, so the default pin never flashes.
-        marker.map = spec.visible && entry.iconPending == nil ? mapView : nil
+        applyAnchor(entry)
+        refreshVisibility(entry)
     }
+
+    /// A marker waiting for its icon stays off the map, so the default pin never flashes; one in a cluster too.
+    private func refreshVisibility(_ entry: MarkerEntry) {
+        let shown = entry.spec.visible && !entry.hidden && entry.iconPending == nil
+        entry.marker.map = shown ? mapView : nil
+    }
+
+    /// The anchor is a fraction of the icon, so an offset in points becomes a fraction of the icon's size: the icon is
+    /// drawn the offset away from the position at every zoom, and the position itself does not change.
+    private func applyAnchor(_ entry: MarkerEntry) {
+        let spec = entry.spec
+        var x = spec.anchorX
+        var y = spec.anchorY
+        if spec.offsetX != 0 || spec.offsetY != 0 {
+            let size = entry.marker.icon?.size ?? MapController.defaultPinSize
+            if size.width > 0 && size.height > 0 {
+                x -= spec.offsetX / Double(size.width)
+                y -= spec.offsetY / Double(size.height)
+            }
+        }
+        entry.marker.groundAnchor = CGPoint(x: x, y: y)
+    }
+
+    private static let defaultPinSize = GMSMarker.markerImage(with: nil).size
 
     private func setIcon(_ entry: MarkerEntry, key: String?) {
         guard let key = key else {
@@ -250,7 +294,8 @@ final class MapController: NSObject, GMSMapViewDelegate {
                 entry.marker.icon = nil
                 self.iconError(markerId: entry.spec.id, message: error.localizedDescription)
             }
-            entry.marker.map = entry.spec.visible ? self.mapView : nil
+            self.applyAnchor(entry)
+            self.refreshVisibility(entry)
         }
     }
 

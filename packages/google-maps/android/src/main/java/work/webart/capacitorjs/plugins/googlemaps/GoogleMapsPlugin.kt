@@ -129,17 +129,21 @@ class GoogleMapsPlugin : Plugin() {
         val add: List<MarkerSpec>
         val update: List<MarkerSpec>
         val remove: List<String>
+        val hide: List<String>
+        val show: List<String>
         try {
             add = markerSpecs(call.data.optJSONArray("add"))
             update = markerSpecs(call.data.optJSONArray("update"))
             remove = strings(call.data.optJSONArray("remove"))
+            hide = strings(call.data.optJSONArray("hide"))
+            show = strings(call.data.optJSONArray("show"))
         } catch (error: IllegalArgumentException) {
             return call.reject(error.message, "INVALID_ARGUMENT")
         }
         val icons = call.getObject("icons")
         val duration = call.getInt("animationDuration", 0) ?: 0
         onMain(call) {
-            map(id).applyMarkers(icons, add, update, remove, duration)
+            map(id).applyMarkers(icons, add, update, remove, hide, show, duration)
             call.resolve()
         }
     }
