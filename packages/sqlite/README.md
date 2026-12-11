@@ -132,8 +132,8 @@ Encryption and `directory` are not available on the web.
 ### Electron
 
 Install the [Capawesome Electron platform](https://github.com/capawesome-team/capacitor-electron); it loads
-the plugin's Electron implementation from the package. Databases are stored in the `databases` folder of the
-app's `userData` folder. Encryption is not available in Electron.
+the plugin's Electron implementation from the package. Databases are stored in the `sqlite` folder of the
+app's `userData` folder (not `databases`, which Chromium deletes on startup). Encryption is not available in Electron.
 
 ## Opening an existing database
 
@@ -1035,10 +1035,10 @@ The statements of a transaction. See <a href="#sqlitedatabase">`SqliteDatabase.t
 
 Where a database is stored.
 
-| Prop            | Type                | Description                                                                                                                                                                                                                                                                                                                                                                                                     | Since |
-| --------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| **`name`**      | <code>string</code> | The file name of the database, for example `app.db`. Use `:memory:` for a database that only lives in memory until it is closed. The file is stored in the platform's database folder: - Android: the app's `databases` folder. - iOS: `Library/Application Support/databases`. - Electron: the `databases` folder in the app's `userData` folder. - Web: the origin private file system (OPFS) of the browser. | 9.0.0 |
-| **`directory`** | <code>string</code> | An absolute path to the database file, to open a database outside the platform's database folder, for example one created by another library. Overrides the folder, not the `name`. Only available on Android, iOS and Electron.                                                                                                                                                                                | 9.0.0 |
+| Prop            | Type                | Description                                                                                                                                                                                                                                                                                                                                                                                                  | Since |
+| --------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| **`name`**      | <code>string</code> | The file name of the database, for example `app.db`. Use `:memory:` for a database that only lives in memory until it is closed. The file is stored in the platform's database folder: - Android: the app's `databases` folder. - iOS: `Library/Application Support/databases`. - Electron: the `sqlite` folder in the app's `userData` folder. - Web: the origin private file system (OPFS) of the browser. | 9.0.0 |
+| **`directory`** | <code>string</code> | An absolute path to the database file, to open a database outside the platform's database folder, for example one created by another library. Overrides the folder, not the `name`. Only available on Android, iOS and Electron.                                                                                                                                                                             | 9.0.0 |
 
 
 ### Type Aliases

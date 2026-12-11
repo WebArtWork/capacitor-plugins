@@ -39,10 +39,10 @@ const migrations = [
 ];
 
 describe('open', () => {
-  it('creates the file in the databases folder and runs the migrations', async () => {
+  it('creates the file in the sqlite folder and runs the migrations', async () => {
     const db = await openDatabase(bridge, { name: 'app.db', migrations });
     expect(await db.getVersion()).toBe(2);
-    expect(existsSync(join(folder, 'databases', 'app.db'))).toBe(true);
+    expect(existsSync(join(folder, 'sqlite', 'app.db'))).toBe(true);
     await db.close();
   });
 
@@ -277,7 +277,7 @@ describe('engine', () => {
     await db.execute('CREATE TABLE t (a)');
     await db.close();
     await engine.deleteDatabase({ name: 'gone.db' });
-    expect(existsSync(join(folder, 'databases', 'gone.db'))).toBe(false);
+    expect(existsSync(join(folder, 'sqlite', 'gone.db'))).toBe(false);
     await engine.deleteDatabase({ name: 'gone.db' });
   });
 

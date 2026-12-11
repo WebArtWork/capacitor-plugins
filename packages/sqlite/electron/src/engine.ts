@@ -20,7 +20,7 @@ export class NodeSqliteEngine {
   private readonly databases = new Map<string, DatabaseSync>();
   private nextId = 1;
 
-  /** @param baseDirectory the folder that holds the `databases` folder, for example Electron's `userData`. */
+  /** @param baseDirectory the folder that holds the `sqlite` folder, for example Electron's `userData`. Not `databases`: Chromium deletes `<userData>/databases` (its old WebSQL folder) when Electron starts. */
   constructor(private readonly baseDirectory: () => string) {}
 
   async open(options: {
@@ -162,7 +162,7 @@ export class NodeSqliteEngine {
       );
     }
     return join(
-      options.directory ?? join(this.baseDirectory(), 'databases'),
+      options.directory ?? join(this.baseDirectory(), 'sqlite'),
       options.name,
     );
   }

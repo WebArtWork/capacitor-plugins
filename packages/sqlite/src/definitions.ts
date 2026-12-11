@@ -145,7 +145,7 @@ export interface DatabaseLocation {
    *
    * - Android: the app's `databases` folder.
    * - iOS: `Library/Application Support/databases`.
-   * - Electron: the `databases` folder in the app's `userData` folder.
+   * - Electron: the `sqlite` folder in the app's `userData` folder.
    * - Web: the origin private file system (OPFS) of the browser.
    *
    * @since 9.0.0
