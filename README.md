@@ -6,10 +6,11 @@ the platform allows it, and is published on npm as `@wawjs/capacitor-<name>`.
 
 ## Plugins
 
-| Package | Description | Android | iOS | Web |
-| --- | --- | --- | --- | --- |
+| Package | Description | Android | iOS | Web | Electron |
+| --- | --- | --- | --- | --- | --- |
+| [`@wawjs/capacitor-sqlite`](packages/sqlite) | SQLite with migrations, transactions and optional encryption | ✅ | ✅ | ✅ | ✅ |
 
-No plugins yet.
+Electron support means the [Capawesome Electron platform](https://github.com/capawesome-team/capacitor-electron).
 
 ## Installation
 

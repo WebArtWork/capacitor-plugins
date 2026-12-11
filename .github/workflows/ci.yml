@@ -87,6 +87,8 @@ jobs:
     name: Build iOS platform
     # Our pushes and PRs use the self-hosted Mac; PRs from forks never run there.
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'self-hosted' || 'macos-latest' }}
+    # A hung step must not hold the shared Mac for the default 6 hours.
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -147,6 +149,8 @@ jobs:
     name: Lint
     # Our pushes and PRs use the self-hosted Mac; PRs from forks never run there.
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'self-hosted' || 'macos-latest' }}
+    # A hung step must not hold the shared Mac for the default 6 hours.
+    timeout-minutes: 60
     needs: [build-android, build-ios, build-web]
     steps:
       - name: Checkout
