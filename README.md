@@ -9,6 +9,7 @@ the platform allows it, and is published on npm as `@wawjs/capacitor-<name>`.
 | Package | Description | Android | iOS | Web | Electron |
 | --- | --- | --- | --- | --- | --- |
 | [`@wawjs/capacitor-sqlite`](packages/sqlite) | SQLite with migrations, transactions and optional encryption | ✅ | ✅ | ✅ | ✅ |
+| [`@wawjs/capacitor-google-maps`](packages/google-maps) | Native Google Maps under the WebView, native touch routing, SVG marker icons | ✅ | ✅ | ✅ | ✅ |
 | [`@wawjs/capacitor-llm`](packages/llm) | Language models: the device model, a server, or Ollama on the desktop | ✅ | ✅ | ✅ | ✅ |
 
 Electron support means the [Capawesome Electron platform](https://github.com/capawesome-team/capacitor-electron).
