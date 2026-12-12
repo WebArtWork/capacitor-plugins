@@ -42,8 +42,8 @@ struct MarkerSpec: Equatable {
         anchorY = JSON.double(json["anchorY"]) ?? 1
         title = JSON.string(json["title"])
         snippet = JSON.string(json["snippet"])
-        let z = JSON.double(json["zIndex"]) ?? 0
-        zIndex = Int32(max(Double(Int32.min), min(Double(Int32.max), z.rounded())))
+        let zValue = JSON.double(json["zIndex"]) ?? 0
+        zIndex = Int32(max(Double(Int32.min), min(Double(Int32.max), zValue.rounded())))
         opacity = min(1, max(0, JSON.float(json["opacity"]) ?? 1))
         rotation = JSON.double(json["rotation"]) ?? 0
         flat = JSON.bool(json["flat"]) ?? false
