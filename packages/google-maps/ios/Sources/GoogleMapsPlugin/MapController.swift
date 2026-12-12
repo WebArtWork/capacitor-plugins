@@ -91,24 +91,10 @@ final class MapController: NSObject, GMSMapViewDelegate {
             mapView.mapType = type
         }
         if options.keys.contains("styles") {
-            if let styles = options["styles"] as? [Any], !styles.isEmpty {
-                let data = try JSONSerialization.data(withJSONObject: styles)
-                mapView.mapStyle = try GMSMapStyle(jsonString: String(decoding: data, as: UTF8.self))
-            } else {
-                mapView.mapStyle = nil
-            }
+            try applyStyles(options["styles"])
         }
-        switch options["colorScheme"] as? String {
-        case "light": mapView.overrideUserInterfaceStyle = .light
-        case "dark": mapView.overrideUserInterfaceStyle = .dark
-        case "system": mapView.overrideUserInterfaceStyle = .unspecified
-        default: break
-        }
-        let minZoom = JSON.float(options["minZoom"])
-        let maxZoom = JSON.float(options["maxZoom"])
-        if minZoom != nil || maxZoom != nil {
-            mapView.setMinZoom(minZoom ?? mapView.minZoom, maxZoom: maxZoom ?? mapView.maxZoom)
-        }
+        applyColorScheme(options["colorScheme"] as? String)
+        applyZoomLimits(min: JSON.float(options["minZoom"]), max: JSON.float(options["maxZoom"]))
         if let padding = options["padding"] as? [String: Any] {
             mapView.padding = UIEdgeInsets(
                 top: JSON.double(padding["top"]) ?? 0,
@@ -118,15 +104,51 @@ final class MapController: NSObject, GMSMapViewDelegate {
             )
         }
         if let gestures = options["gestures"] as? [String: Any] {
-            if let value = JSON.bool(gestures["scroll"]) { mapView.settings.scrollGestures = value }
-            if let value = JSON.bool(gestures["zoom"]) { mapView.settings.zoomGestures = value }
-            if let value = JSON.bool(gestures["rotate"]) { mapView.settings.rotateGestures = value }
-            if let value = JSON.bool(gestures["tilt"]) { mapView.settings.tiltGestures = value }
+            applyGestures(gestures)
         }
         if let controls = options["controls"] as? [String: Any] {
-            if let value = JSON.bool(controls["compass"]) { mapView.settings.compassButton = value }
-            if let value = JSON.bool(controls["myLocationButton"]) { mapView.settings.myLocationButton = value }
+            applyControls(controls)
         }
+        applyLayers(options)
+    }
+
+    private func applyStyles(_ value: Any?) throws {
+        guard let styles = value as? [Any], !styles.isEmpty else {
+            mapView.mapStyle = nil
+            return
+        }
+        let data = try JSONSerialization.data(withJSONObject: styles)
+        mapView.mapStyle = try GMSMapStyle(jsonString: String(bytes: data, encoding: .utf8) ?? "[]")
+    }
+
+    private func applyColorScheme(_ scheme: String?) {
+        switch scheme {
+        case "light": mapView.overrideUserInterfaceStyle = .light
+        case "dark": mapView.overrideUserInterfaceStyle = .dark
+        case "system": mapView.overrideUserInterfaceStyle = .unspecified
+        default: break
+        }
+    }
+
+    private func applyZoomLimits(min minZoom: Float?, max maxZoom: Float?) {
+        if minZoom != nil || maxZoom != nil {
+            mapView.setMinZoom(minZoom ?? mapView.minZoom, maxZoom: maxZoom ?? mapView.maxZoom)
+        }
+    }
+
+    private func applyGestures(_ gestures: [String: Any]) {
+        if let value = JSON.bool(gestures["scroll"]) { mapView.settings.scrollGestures = value }
+        if let value = JSON.bool(gestures["zoom"]) { mapView.settings.zoomGestures = value }
+        if let value = JSON.bool(gestures["rotate"]) { mapView.settings.rotateGestures = value }
+        if let value = JSON.bool(gestures["tilt"]) { mapView.settings.tiltGestures = value }
+    }
+
+    private func applyControls(_ controls: [String: Any]) {
+        if let value = JSON.bool(controls["compass"]) { mapView.settings.compassButton = value }
+        if let value = JSON.bool(controls["myLocationButton"]) { mapView.settings.myLocationButton = value }
+    }
+
+    private func applyLayers(_ options: [String: Any]) {
         if let value = JSON.bool(options["myLocation"]) { mapView.isMyLocationEnabled = value }
         if let value = JSON.bool(options["traffic"]) { mapView.isTrafficEnabled = value }
         if let value = JSON.bool(options["buildings"]) { mapView.isBuildingsEnabled = value }

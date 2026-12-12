@@ -102,9 +102,9 @@ enum IconSources {
         let width = intrinsicWidth.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
         let height = intrinsicHeight.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
         switch (width, height) {
-        case let (w?, h?): return (min(w, maxPoints), min(h, maxPoints))
-        case let (w?, nil): return (min(w, maxPoints), min(w, maxPoints))
-        case let (nil, h?): return (min(h, maxPoints), min(h, maxPoints))
+        case let (width?, height?): return (min(width, maxPoints), min(height, maxPoints))
+        case let (width?, nil): return (min(width, maxPoints), min(width, maxPoints))
+        case let (nil, height?): return (min(height, maxPoints), min(height, maxPoints))
         default: return (32, 32)
         }
     }
