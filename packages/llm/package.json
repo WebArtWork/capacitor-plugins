@@ -1,0 +1,98 @@
+{
+  "name": "@wawjs/capacitor-llm",
+  "version": "9.0.0",
+  "description": "Language models for Capacitor on Android (Gemini Nano), iOS (Apple Foundation Models), the web (Chrome built-in AI or your server) and Electron (Ollama), with one chat API.",
+  "main": "dist/plugin.cjs.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "unpkg": "dist/plugin.js",
+  "files": [
+    "android/src/main/",
+    "android/build.gradle",
+    "android/proguard-rules.pro",
+    "dist/",
+    "electron/dist/",
+    "ios/Sources",
+    "Package.swift",
+    "WawjsCapacitorLlm.podspec",
+    "CHANGELOG.md"
+  ],
+  "author": "Web Art Work (https://webart.work)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WebArtWork/capacitor-plugins.git",
+    "directory": "packages/llm"
+  },
+  "bugs": {
+    "url": "https://github.com/WebArtWork/capacitor-plugins/issues"
+  },
+  "homepage": "https://github.com/WebArtWork/capacitor-plugins/tree/master/packages/llm#readme",
+  "keywords": [
+    "capacitor",
+    "plugin",
+    "native",
+    "llm",
+    "ai",
+    "gemini-nano",
+    "apple-intelligence",
+    "foundation-models",
+    "ollama",
+    "electron",
+    "openai"
+  ],
+  "scripts": {
+    "verify": "npm run verify:ios && npm run verify:android && npm run verify:web",
+    "verify:ios": "node scripts/verify-ios.mjs",
+    "verify:android": "cd android && ./gradlew clean build test && cd ..",
+    "verify:web": "npm run build && npm test",
+    "lint": "npm run eslint && npm run prettier -- --check && npm run swiftlint -- lint",
+    "fmt": "npm run eslint -- --fix && npm run prettier -- --write && npm run swiftlint -- --fix --format",
+    "eslint": "eslint .",
+    "prettier": "prettier \"**/*.{css,html,ts,js,java}\" --plugin=prettier-plugin-java",
+    "swiftlint": "node-swiftlint",
+    "docgen": "docgen --api LlmApi --output-readme README.md --output-json dist/docs.json",
+    "build": "npm run clean && npm run docgen && tsc && tsc -p electron && rollup -c rollup.config.mjs",
+    "clean": "rimraf ./dist ./electron/build ./electron/dist",
+    "test": "vitest run",
+    "watch": "tsc --watch",
+    "ios:pod:install": "echo \"The package builds with Swift Package Manager; no CocoaPods project.\"",
+    "ios:spm:install": "xcodebuild -resolvePackageDependencies -scheme WawjsCapacitorLlm -derivedDataPath build/DerivedData -packageAuthorizationProvider netrc",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@capacitor/android": "9.1.1",
+    "@capacitor/core": "9.1.1",
+    "@capacitor/docgen": "0.3.1",
+    "@capacitor/ios": "9.1.1",
+    "@ionic/eslint-config": "0.5.0",
+    "@ionic/swiftlint-config": "2.0.0",
+    "@types/node": "24.19.5",
+    "eslint": "10.16.0",
+    "prettier": "3.10.2",
+    "prettier-plugin-java": "2.12.0",
+    "rimraf": "6.1.4",
+    "rollup": "4.70.2",
+    "swiftlint": "2.0.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=9.0.0"
+  },
+  "swiftlint": "@ionic/swiftlint-config",
+  "publishConfig": {
+    "access": "public"
+  },
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    },
+    "android": {
+      "src": "android"
+    },
+    "electron": {
+      "src": "electron"
+    }
+  }
+}
