@@ -1,12 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 
-import type {
-  BridgeEvent,
-  BridgeLayout,
-  BridgeMarkersCall,
-  GoogleMapsBridge,
-} from './bridge';
+import type { BridgeEvent, BridgeLayout, GoogleMapsBridge } from './bridge';
 import type {
   AnimationOptions,
   CameraPosition,
@@ -14,18 +9,25 @@ import type {
   CreateMapOptions,
   FitBoundsOptions,
   GoogleMapInstance,
+  LatLng,
   LatLngBounds,
   MapEvents,
   MapListener,
   MapOptions,
   Marker,
+  MarkerLayoutOptions,
   MarkerUpdate,
   UpdateMarkersOptions,
 } from './definitions';
+import { CLUSTER_PREFIX, MarkerDisplay, resolveLayout } from './display';
+import type { ResolvedLayout } from './display';
 import { LayoutTracker, makeAncestorsTransparent } from './layout';
 import { MarkerStore } from './markers';
+import { shiftedPosition } from './spread';
 
 const DEFAULT_MARKER_ANIMATION = 300;
+/** Space around a cluster's markers when tapping it zooms to them. */
+const CLUSTER_PADDING = 48;
 
 type Handler = (event: never) => void;
 
@@ -57,6 +59,10 @@ export function durationOf(
 
 export class GoogleMap<T = unknown> implements GoogleMapInstance<T> {
   private readonly markers: MarkerStore<T>;
+  private readonly display: MarkerDisplay<T>;
+  private layout: ResolvedLayout<T> = resolveLayout(undefined);
+  /** The camera's zoom, kept from `cameraIdle`. */
+  private zoom?: number;
   private readonly handlers = new Map<string, Set<Handler>>();
   private tracker?: LayoutTracker;
   private restoreBackgrounds?: () => void;
@@ -68,12 +74,13 @@ export class GoogleMap<T = unknown> implements GoogleMapInstance<T> {
     private readonly bridge: GoogleMapsBridge,
     readonly id: string,
   ) {
-    this.markers = new MarkerStore<T>(id, document.baseURI);
+    this.markers = new MarkerStore<T>(id);
+    this.display = new MarkerDisplay<T>(id, document.baseURI);
   }
 
   static async create<T>(
     bridge: GoogleMapsBridge,
-    options: CreateMapOptions,
+    options: CreateMapOptions<T>,
   ): Promise<GoogleMap<T>> {
     const { id, element } = options;
     if (typeof id !== 'string' || id === '') {
@@ -86,6 +93,7 @@ export class GoogleMap<T = unknown> implements GoogleMapInstance<T> {
       throw new Error(`A map with id "${id}" already exists.`);
     }
     const map = new GoogleMap<T>(bridge, id);
+    map.layout = resolveLayout(options.markerLayout);
     maps.set(id, map as GoogleMap<unknown>);
     try {
       eventHandle ??= bridge.addListener('mapEvent', dispatch);
@@ -115,6 +123,8 @@ export class GoogleMap<T = unknown> implements GoogleMapInstance<T> {
           element,
         });
       }
+      map.zoom = (await bridge.getCamera({ id })).zoom;
+      map.queueEvents();
     } catch (error) {
       map.cleanUp();
       throw error;
@@ -156,31 +166,39 @@ export class GoogleMap<T = unknown> implements GoogleMapInstance<T> {
   }
 
   addMarkers(markers: Marker<T>[]): Promise<void> {
-    return this.apply(() => this.markers.add(markers));
+    return this.apply(() => this.markers.add(markers), 0);
   }
 
   updateMarkers(
     updates: MarkerUpdate<T>[],
     options: UpdateMarkersOptions = {},
   ): Promise<void> {
-    return this.apply(() =>
-      this.markers.update(updates, markerDuration(options)),
+    return this.apply(
+      () => this.markers.update(updates),
+      markerDuration(options),
     );
   }
 
   removeMarkers(ids: string[]): Promise<void> {
-    return this.apply(() => this.markers.remove(ids));
+    return this.apply(() => this.markers.remove(ids), 0);
   }
 
   setMarkers(
     markers: Marker<T>[],
     options: UpdateMarkersOptions = {},
   ): Promise<void> {
-    return this.apply(() => this.markers.set(markers, markerDuration(options)));
+    return this.apply(() => this.markers.set(markers), markerDuration(options));
   }
 
   clearMarkers(): Promise<void> {
-    return this.apply(() => this.markers.clear());
+    return this.apply(() => this.markers.clear(), 0);
+  }
+
+  setMarkerLayout(options: MarkerLayoutOptions<T>): Promise<void> {
+    return this.apply(() => {
+      this.layout = resolveLayout(options, this.layout);
+      this.queueEvents();
+    }, 0);
   }
 
   getMarker(id: string): Marker<T> | undefined {
@@ -235,6 +253,12 @@ export class GoogleMap<T = unknown> implements GoogleMapInstance<T> {
     switch (event.type) {
       case 'markerClick':
       case 'infoWindowClick': {
+        if (event.markerId?.startsWith(CLUSTER_PREFIX)) {
+          if (event.type === 'markerClick') {
+            this.clusterClick(event.markerId);
+          }
+          return;
+        }
         const marker = event.markerId && this.getMarker(event.markerId);
         if (!marker) {
           return;
@@ -248,15 +272,17 @@ export class GoogleMap<T = unknown> implements GoogleMapInstance<T> {
         if (!event.markerId || !event.position) {
           return;
         }
+        const position = this.dropped(event.markerId, event.position);
         if (event.type === 'markerDragEnd') {
           // The marker stays where it was dropped: that is its position from now on.
-          this.markers.moved(event.markerId, event.position);
+          this.markers.moved(event.markerId, position);
+          this.sync();
         }
         const marker = this.getMarker(event.markerId);
         if (!marker) {
           return;
         }
-        payload = { marker, position: event.position };
+        payload = { marker, position };
         break;
       }
       case 'click':
@@ -270,6 +296,15 @@ export class GoogleMap<T = unknown> implements GoogleMapInstance<T> {
         payload = { camera: event.camera };
         break;
       case 'cameraIdle':
+        if (event.camera) {
+          this.zoom = event.camera.zoom;
+          if (
+            this.layout.clustering &&
+            Math.floor(this.zoom) !== this.display.clusterZoom
+          ) {
+            this.sync();
+          }
+        }
         payload = { camera: event.camera, bounds: event.bounds };
         break;
       case 'poiClick':
@@ -294,11 +329,58 @@ export class GoogleMap<T = unknown> implements GoogleMapInstance<T> {
     }
   }
 
-  private async apply(build: () => BridgeMarkersCall): Promise<void> {
-    const call = build();
-    if (call.add.length || call.update.length || call.remove.length) {
+  /** Changes the markers (the change throws before anything happens when it is invalid), then sends the difference. */
+  private async apply(change: () => void, duration: number): Promise<void> {
+    if (this.destroyed) {
+      throw new Error(`The map "${this.id}" was destroyed.`);
+    }
+    change();
+    const call = this.display.build(
+      this.markers,
+      this.layout,
+      this.zoom,
+      duration,
+    );
+    if (!MarkerDisplay.isEmpty(call)) {
       await this.bridge.applyMarkers(call);
     }
+  }
+
+  /** Sends what changed without the app asking: clusters after a zoom, a spread after a drag. */
+  private sync(): void {
+    this.apply(() => undefined, 0).catch(error => console.error(error));
+  }
+
+  private clusterClick(id: string): void {
+    const cluster = this.display.clusters.get(id);
+    if (!cluster) {
+      return;
+    }
+    for (const handler of [...(this.handlers.get('clusterClick') ?? [])]) {
+      try {
+        handler({ cluster } as never);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+    if (this.layout.clustering?.zoomOnClick) {
+      this.fitBounds(cluster.bounds, {
+        padding: CLUSTER_PADDING,
+        animate: true,
+      }).catch(() => undefined);
+    }
+  }
+
+  /**
+   * The position a spread marker was dragged to, as the user sees it: the native side reports the point its icon is
+   * drawn away from, so the offset is added back at the current zoom.
+   */
+  private dropped(id: string, position: LatLng): LatLng {
+    const offset = this.display.offsets.get(id);
+    if (!offset || this.zoom === undefined) {
+      return position;
+    }
+    return shiftedPosition(position, offset, this.zoom);
   }
 
   private sendLayout(layout: BridgeLayout): void {
@@ -315,11 +397,20 @@ export class GoogleMap<T = unknown> implements GoogleMapInstance<T> {
     this.eventsQueued = true;
     queueMicrotask(() => {
       this.eventsQueued = false;
-      const events = [...this.handlers.keys()].sort();
-      const text = events.join(',');
+      const events = new Set(this.handlers.keys());
+      // The plugin itself needs the zoom (clusters, spread markers being dragged) and taps on clusters.
+      events.add('cameraIdle');
+      if (this.layout.clustering) {
+        events.add('markerClick');
+      }
+      events.delete('clusterClick');
+      const sorted = [...events].sort();
+      const text = sorted.join(',');
       if (!this.destroyed && text !== this.eventsSent) {
         this.eventsSent = text;
-        this.bridge.setEvents({ id: this.id, events }).catch(() => undefined);
+        this.bridge
+          .setEvents({ id: this.id, events: sorted })
+          .catch(() => undefined);
       }
     });
   }

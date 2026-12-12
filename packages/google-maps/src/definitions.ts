@@ -122,7 +122,7 @@ export interface MapOptions {
   indoor?: boolean;
 }
 
-export interface CreateMapOptions {
+export interface CreateMapOptions<T = unknown> {
   /** A unique id for the map. Creating a second map with the same id fails. */
   id: string;
   /**
@@ -141,6 +141,60 @@ export interface CreateMapOptions {
    * under the WebView shows through. Their inline background is restored on `destroy()`. Default: `true`.
    */
   transparentAncestors?: boolean;
+  /** Clustering and markers on the same spot. Can be changed later with `setMarkerLayout()`. */
+  markerLayout?: MarkerLayoutOptions<T>;
+}
+
+/**
+ * Markers close together on screen join a cluster: one icon with their count. Clusters are computed by the plugin
+ * in JavaScript, the same way on every platform, and only change when the markers or the whole-number zoom change.
+ */
+export interface ClusterOptions<T = unknown> {
+  /** Markers closer than this on screen, in CSS pixels, form a cluster. Default: `60`. */
+  radius?: number;
+  /** The fewest markers that form a cluster. Default: `2`. */
+  minMarkers?: number;
+  /** The highest zoom with clusters. Above it every marker shows on its own. Default: `16`. */
+  maxZoom?: number;
+  /** Tapping a cluster zooms the map to its markers. Default: `true`. */
+  zoomOnClick?: boolean;
+  /** Fill of the default cluster icon. Default: `'#1A73E8'`. */
+  color?: string;
+  /** Color of the count on the default cluster icon. Default: `'#FFFFFF'`. */
+  textColor?: string;
+  /**
+   * The icon of a cluster, instead of the default circle with the count. Called again whenever a cluster changes;
+   * icons that come out the same are rendered once.
+   */
+  icon?: (cluster: MarkerCluster<T>) => MarkerIcon;
+  /** Default: `1000`, above markers with a lower `zIndex`. */
+  zIndex?: number;
+}
+
+export interface MarkerCluster<T = unknown> {
+  /** The centre of its markers. */
+  position: LatLng;
+  count: number;
+  bounds: LatLngBounds;
+  markers: Marker<T>[];
+}
+
+/**
+ * Markers on the same spot (closer than `distance` meters) are spread around it on screen, so each one can be seen
+ * and tapped. Only the drawing moves, by a fixed number of pixels at every zoom: positions and events stay real.
+ */
+export interface SameSpotOptions {
+  /** Markers closer than this, in meters, are on the same spot. Default: `1`. */
+  distance?: number;
+  /** About how far apart the spread markers are, in CSS pixels. Default: `40`. */
+  spacing?: number;
+}
+
+export interface MarkerLayoutOptions<T = unknown> {
+  /** Default: off. `true` uses the default options. */
+  clustering?: boolean | ClusterOptions<T>;
+  /** Default: on. `false` lets markers on the same spot cover each other. */
+  sameSpot?: boolean | SameSpotOptions;
 }
 
 /**
@@ -203,6 +257,8 @@ export interface Marker<T = unknown> {
   draggable?: boolean;
   /** Default: `true`. */
   visible?: boolean;
+  /** Can join a cluster when clustering is on. Default: `true`. */
+  cluster?: boolean;
   /** Any data of the app. It stays in JavaScript and comes back with the marker's events. */
   data?: T;
 }
@@ -249,6 +305,10 @@ export interface PoiClickEvent {
   name: string;
 }
 
+export interface ClusterClickEvent<T = unknown> {
+  cluster: MarkerCluster<T>;
+}
+
 export interface IconErrorEvent {
   /** The marker that shows the default pin because its icon could not be loaded. */
   markerId: string;
@@ -263,6 +323,8 @@ export interface MapEvents<T = unknown> {
   cameraMove: CameraEvent;
   cameraIdle: CameraIdleEvent;
   markerClick: MarkerEvent<T>;
+  /** A cluster was tapped. With `zoomOnClick` (the default) the map also zooms to its markers. */
+  clusterClick: ClusterClickEvent<T>;
   markerDragStart: MarkerDragEvent<T>;
   markerDrag: MarkerDragEvent<T>;
   markerDragEnd: MarkerDragEvent<T>;
@@ -307,6 +369,8 @@ export interface GoogleMapInstance<T = unknown> {
   clearMarkers(): Promise<void>;
   getMarker(id: string): Marker<T> | undefined;
   getMarkers(): Marker<T>[];
+  /** Turns clustering and the spreading of markers on the same spot on or off, or changes their options. */
+  setMarkerLayout(options: MarkerLayoutOptions<T>): Promise<void>;
   on<K extends keyof MapEvents<T>>(
     event: K,
     handler: (event: MapEvents<T>[K]) => void,
@@ -322,5 +386,7 @@ export interface GoogleMapInstance<T = unknown> {
 
 /** The plugin's entry point: `GoogleMap.create(...)`. */
 export interface GoogleMapApi {
-  create<T = unknown>(options: CreateMapOptions): Promise<GoogleMapInstance<T>>;
+  create<T = unknown>(
+    options: CreateMapOptions<T>,
+  ): Promise<GoogleMapInstance<T>>;
 }
