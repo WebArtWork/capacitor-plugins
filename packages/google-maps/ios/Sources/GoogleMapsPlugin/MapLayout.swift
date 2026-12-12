@@ -12,8 +12,8 @@ struct CssRect: Equatable {
 
     var isEmpty: Bool { width <= 0 || height <= 0 }
 
-    func contains(_ px: Double, _ py: Double) -> Bool {
-        px >= x && px < x + width && py >= y && py < y + height
+    func contains(_ pointX: Double, _ pointY: Double) -> Bool {
+        pointX >= x && pointX < x + width && pointY >= y && pointY < y + height
     }
 
     init(x: Double, y: Double, width: Double, height: Double) {
@@ -43,9 +43,9 @@ struct MapLayout: Equatable {
 
     static let hidden = MapLayout(visible: false, map: .empty, clip: .empty, occluders: [])
 
-    func accepts(_ px: Double, _ py: Double) -> Bool {
-        guard visible, clip.contains(px, py) else { return false }
-        return !occluders.contains { $0.contains(px, py) }
+    func accepts(_ pointX: Double, _ pointY: Double) -> Bool {
+        guard visible, clip.contains(pointX, pointY) else { return false }
+        return !occluders.contains { $0.contains(pointX, pointY) }
     }
 
     init(visible: Bool, map: CssRect, clip: CssRect, occluders: [CssRect]) {

@@ -4,13 +4,13 @@ import XCTest
 final class IconSourcesTests: XCTestCase {
     func testDecodesBase64DataUrls() throws {
         let data = try IconSources.decodeDataUrl("data:image/svg+xml;base64,PHN2Zy8+")
-        XCTAssertEqual(String(decoding: data.bytes, as: UTF8.self), "<svg/>")
+        XCTAssertEqual(String(bytes: data.bytes, encoding: .utf8), "<svg/>")
         XCTAssertTrue(data.isSvg)
     }
 
     func testDecodesPercentEncodedDataUrls() throws {
         let data = try IconSources.decodeDataUrl("data:image/svg+xml;charset=utf-8,%3Csvg%20a%3D%221+2%22%2F%3E")
-        XCTAssertEqual(String(decoding: data.bytes, as: UTF8.self), "<svg a=\"1+2\"/>")
+        XCTAssertEqual(String(bytes: data.bytes, encoding: .utf8), "<svg a=\"1+2\"/>")
     }
 
     func testTreatsPngAsRaster() throws {

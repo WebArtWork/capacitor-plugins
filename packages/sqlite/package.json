@@ -54,7 +54,7 @@
     "test": "vitest run",
     "watch": "tsc --watch",
     "ios:pod:install": "echo \"The package builds with Swift Package Manager; no CocoaPods project.\"",
-    "ios:spm:install": "xcodebuild -resolvePackageDependencies -scheme WawjsCapacitorSqlite -derivedDataPath build/DerivedData",
+    "ios:spm:install": "xcodebuild -resolvePackageDependencies -scheme WawjsCapacitorSqlite -derivedDataPath build/DerivedData -packageAuthorizationProvider netrc",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
