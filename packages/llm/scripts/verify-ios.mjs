@@ -4,6 +4,11 @@
 // with a custom build location in Xcode's settings still writes products and intermediates to that
 // shared place, where another project's Capacitor module breaks this build. SYMROOT and OBJROOT on the
 // command line win over that setting.
+//
+// -packageAuthorizationProvider netrc: by default SwiftPM looks in the login keychain for a password
+// of the host before it downloads a binary target. When the keychain holds a github.com password (git
+// keeps one there), macOS waits for someone to approve that on screen, and a CI job on the Mac hangs
+// (it happened with SQLCipher in the sqlite package). netrc skips the keychain; downloads are public.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
@@ -14,6 +19,8 @@ const privatePaths = [
   resolve(build, 'DerivedData'),
   `SYMROOT=${resolve(build, 'Products')}`,
   `OBJROOT=${resolve(build, 'Intermediates')}`,
+  '-packageAuthorizationProvider',
+  'netrc',
 ];
 
 function xcodebuild(args) {
