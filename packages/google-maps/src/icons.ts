@@ -94,6 +94,41 @@ export function pinSvg(pin: {
   );
 }
 
+/** The default cluster icon: a circle with a lighter ring and the count, larger for bigger clusters. */
+export function clusterIcon(
+  count: number,
+  fill = '#1A73E8',
+  text = '#FFFFFF',
+): { svg: string; size: { width: number; height: number }; anchor: Anchor } {
+  const size = count < 10 ? 34 : count < 100 ? 40 : count < 1000 ? 46 : 52;
+  const label = countLabel(count);
+  const fontSize = label.length <= 2 ? 14 : label.length === 3 ? 13 : 12;
+  const half = size / 2;
+  const background = color(fill) ?? '#1A73E8';
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
+    `<circle cx="${half}" cy="${half}" r="${half}" fill="${background}" fill-opacity="0.3"/>` +
+    `<circle cx="${half}" cy="${half}" r="${half - 5}" fill="${background}" stroke="#FFFFFF" stroke-width="1.5"/>` +
+    `<text x="${half}" y="${round(half + fontSize * 0.36)}" font-family="Arial, Helvetica, sans-serif" font-size="${fontSize}" font-weight="bold" text-anchor="middle" fill="${color(text) ?? '#FFFFFF'}">${label}</text>` +
+    '</svg>';
+  return {
+    svg,
+    size: { width: size, height: size },
+    anchor: { x: 0.5, y: 0.5 },
+  };
+}
+
+/** `7`, `999`, `1.2k`, `12k`. */
+export function countLabel(count: number): string {
+  if (count < 1000) {
+    return String(count);
+  }
+  if (count < 10000) {
+    return `${(Math.floor(count / 100) / 10).toString()}k`;
+  }
+  return `${Math.floor(count / 1000)}k`;
+}
+
 /** A `#rrggbb` color a third darker, or a neutral dark gray when `value` is not a hex color. */
 export function darker(value: string): string {
   const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);

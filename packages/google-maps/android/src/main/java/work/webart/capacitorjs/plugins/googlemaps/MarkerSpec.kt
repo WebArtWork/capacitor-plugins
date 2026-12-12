@@ -10,6 +10,9 @@ data class MarkerSpec(
     val icon: String?,
     val anchorX: Float,
     val anchorY: Float,
+    /** CSS pixels: the icon is drawn this far right and down from the position (markers on the same spot). */
+    val offsetX: Float,
+    val offsetY: Float,
     val title: String?,
     val snippet: String?,
     val zIndex: Float,
@@ -33,6 +36,8 @@ data class MarkerSpec(
                 icon = text(json, "icon"),
                 anchorX = json.optDouble("anchorX", 0.5).toFloat(),
                 anchorY = json.optDouble("anchorY", 1.0).toFloat(),
+                offsetX = json.optDouble("offsetX", 0.0).toFloat(),
+                offsetY = json.optDouble("offsetY", 0.0).toFloat(),
                 title = text(json, "title"),
                 snippet = text(json, "snippet"),
                 zIndex = json.optDouble("zIndex", 0.0).toFloat(),

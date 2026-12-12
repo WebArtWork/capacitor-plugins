@@ -143,10 +143,14 @@ public class GoogleMapsPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject(error.localizedDescription, "INVALID_ARGUMENT")
         }
         let remove = (call.getArray("remove") ?? []).compactMap { $0 as? String }
+        let hide = (call.getArray("hide") ?? []).compactMap { $0 as? String }
+        let show = (call.getArray("show") ?? []).compactMap { $0 as? String }
         let iconsJson = GoogleMapsPlugin.object(call, "icons") ?? [:]
         let duration = call.getInt("animationDuration") ?? 0
         onMain(call) {
-            try self.map(id).applyMarkers(icons: iconsJson, add: add, update: update, remove: remove, duration: duration)
+            try self.map(id).applyMarkers(
+                icons: iconsJson, add: add, update: update, remove: remove, hide: hide, show: show, duration: duration
+            )
             call.resolve()
         }
     }

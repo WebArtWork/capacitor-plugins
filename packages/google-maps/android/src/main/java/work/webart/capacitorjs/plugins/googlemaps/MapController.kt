@@ -42,6 +42,13 @@ class MapController(
     private class MarkerEntry(var spec: MarkerSpec, val marker: Marker) {
         var animator: ValueAnimator? = null
         var iconPending: String? = null
+
+        /** Inside a cluster: kept on the map but not drawn. */
+        var hidden = false
+
+        /** Size of the icon in pixels, once known; the anchor needs it to turn an offset into a fraction. */
+        var iconWidth = 0
+        var iconHeight = 0
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -53,6 +60,8 @@ class MapController(
     private val markers = HashMap<String, MarkerEntry>()
     private val iconSpecs = HashMap<String, IconSpec>()
     private val descriptors = HashMap<String, BitmapDescriptor>()
+    private val iconSizes = HashMap<String, Pair<Int, Int>>()
+    private val density = context.resources.displayMetrics.density
     private var destroyed = false
 
     /** The view to add under the WebView. */
@@ -206,7 +215,15 @@ class MapController(
     fun bounds(): JSONObject = MapOptionsReader.boundsJson(requireMap().projection.visibleRegion.latLngBounds)
 
     /** Applies one `applyMarkers` call. Every marker is checked before anything changes. */
-    fun applyMarkers(iconsJson: JSONObject?, add: List<MarkerSpec>, update: List<MarkerSpec>, remove: List<String>, duration: Int) {
+    fun applyMarkers(
+        iconsJson: JSONObject?,
+        add: List<MarkerSpec>,
+        update: List<MarkerSpec>,
+        remove: List<String>,
+        hide: List<String>,
+        show: List<String>,
+        duration: Int
+    ) {
         val map = requireMap()
         iconsJson?.keys()?.forEach { key -> iconsJson.optJSONObject(key)?.let { iconSpecs[key] = IconSpec.from(it) } }
         for (id in remove) {
@@ -238,6 +255,8 @@ class MapController(
             applyMarker(entry, spec, previous.icon != spec.icon)
             if (moved) moveMarker(entry, LatLng(spec.lat, spec.lng), duration)
         }
+        for (id in hide) markers[id]?.let { it.hidden = true; refreshVisibility(it) }
+        for (id in show) markers[id]?.let { it.hidden = false; refreshVisibility(it) }
     }
 
     fun onStart() = mapView.onStart()
@@ -293,8 +312,7 @@ class MapController(
     private fun applyMarker(entry: MarkerEntry, spec: MarkerSpec, iconChanged: Boolean) {
         val marker = entry.marker
         entry.spec = spec
-        marker.setAnchor(spec.anchorX, spec.anchorY)
-        marker.setInfoWindowAnchor(spec.anchorX, 0f)
+        applyAnchor(entry)
         marker.title = spec.title
         marker.snippet = spec.snippet
         marker.zIndex = spec.zIndex
@@ -305,25 +323,55 @@ class MapController(
         if (iconChanged || entry.iconPending != null) {
             setIcon(entry, spec.icon)
         }
-        // A marker waiting for its icon stays hidden, so the default pin never flashes.
-        marker.isVisible = spec.visible && entry.iconPending == null
+        refreshVisibility(entry)
+    }
+
+    /** A marker waiting for its icon stays hidden, so the default pin never flashes; one in a cluster too. */
+    private fun refreshVisibility(entry: MarkerEntry) {
+        entry.marker.isVisible = entry.spec.visible && !entry.hidden && entry.iconPending == null
+    }
+
+    /**
+     * The anchor is a fraction of the icon, so an offset in pixels becomes a fraction of the icon's size: the icon is
+     * drawn the offset away from the position at every zoom, and the position itself does not change.
+     */
+    private fun applyAnchor(entry: MarkerEntry) {
+        val spec = entry.spec
+        var x = spec.anchorX
+        var y = spec.anchorY
+        if ((spec.offsetX != 0f || spec.offsetY != 0f) && entry.iconWidth > 0 && entry.iconHeight > 0) {
+            x -= spec.offsetX * density / entry.iconWidth
+            y -= spec.offsetY * density / entry.iconHeight
+        }
+        entry.marker.setAnchor(x, y)
+        // A point of the image: the offset moves the whole image, so the info window follows it unchanged.
+        entry.marker.setInfoWindowAnchor(spec.anchorX, 0f)
+    }
+
+    private fun setIconSize(entry: MarkerEntry, width: Int, height: Int) {
+        entry.iconWidth = width
+        entry.iconHeight = height
+        applyAnchor(entry)
     }
 
     private fun setIcon(entry: MarkerEntry, key: String?) {
         if (key == null) {
             entry.iconPending = null
             entry.marker.setIcon(null)
+            defaultIconSize(entry)
             return
         }
         descriptor(key)?.let {
             entry.iconPending = null
             entry.marker.setIcon(it)
+            iconSizes[key]?.let { (width, height) -> setIconSize(entry, width, height) }
             return
         }
         val spec = iconSpecs[key]
         if (spec == null) {
             entry.iconPending = null
             entry.marker.setIcon(null)
+            defaultIconSize(entry)
             iconError(entry.spec.id, "Unknown icon")
             return
         }
@@ -337,20 +385,27 @@ class MapController(
             result
                 .onSuccess { bitmap ->
                     val descriptor = descriptors.getOrPut(key) { BitmapDescriptorFactory.fromBitmap(bitmap) }
+                    iconSizes[key] = bitmap.width to bitmap.height
                     entry.marker.setIcon(descriptor)
+                    setIconSize(entry, bitmap.width, bitmap.height)
                 }
                 .onFailure { error ->
                     entry.marker.setIcon(null)
+                    defaultIconSize(entry)
                     Log.w(TAG, "Icon of marker ${entry.spec.id} failed", error)
                     iconError(entry.spec.id, error.message ?: error.javaClass.simpleName)
                 }
-            entry.marker.isVisible = entry.spec.visible
+            refreshVisibility(entry)
         }
     }
+
+    /** Google's default pin is about 27 by 43 density-independent pixels. */
+    private fun defaultIconSize(entry: MarkerEntry) = setIconSize(entry, Math.round(27 * density), Math.round(43 * density))
 
     private fun descriptor(key: String): BitmapDescriptor? {
         descriptors[key]?.let { return it }
         val bitmap = icons.cached(key) ?: return null
+        iconSizes[key] = bitmap.width to bitmap.height
         return BitmapDescriptorFactory.fromBitmap(bitmap).also { descriptors[key] = it }
     }
 

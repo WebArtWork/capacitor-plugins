@@ -8,6 +8,9 @@ struct MarkerSpec: Equatable {
     var icon: String?
     var anchorX: Double
     var anchorY: Double
+    /// Points: the icon is drawn this far right and down from the position (markers on the same spot).
+    var offsetX: Double
+    var offsetY: Double
     var title: String?
     var snippet: String?
     var zIndex: Int32
@@ -40,6 +43,8 @@ struct MarkerSpec: Equatable {
         icon = JSON.string(json["icon"])
         anchorX = JSON.double(json["anchorX"]) ?? 0.5
         anchorY = JSON.double(json["anchorY"]) ?? 1
+        offsetX = JSON.double(json["offsetX"]) ?? 0
+        offsetY = JSON.double(json["offsetY"]) ?? 0
         title = JSON.string(json["title"])
         snippet = JSON.string(json["snippet"])
         let zValue = JSON.double(json["zIndex"]) ?? 0

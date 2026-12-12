@@ -20,6 +20,16 @@ class MarkerSpecTest {
     }
 
     @Test
+    fun readsOffsets() {
+        val plain = MarkerSpec.from(JSONObject("{\"id\":\"a\",\"lat\":0,\"lng\":0}"))
+        assertEquals(0f, plain.offsetX)
+        assertEquals(0f, plain.offsetY)
+        val spread = MarkerSpec.from(JSONObject("{\"id\":\"a\",\"lat\":0,\"lng\":0,\"offsetX\":14,\"offsetY\":-8.5}"))
+        assertEquals(14f, spread.offsetX)
+        assertEquals(-8.5f, spread.offsetY)
+    }
+
+    @Test
     fun clampsOpacity() {
         assertEquals(0f, MarkerSpec.from(JSONObject("{\"id\":\"a\",\"lat\":0,\"lng\":0,\"opacity\":-3}")).opacity)
     }

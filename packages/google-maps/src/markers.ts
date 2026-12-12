@@ -1,6 +1,4 @@
-import type { BridgeIcon, BridgeMarker, BridgeMarkersCall } from './bridge';
 import type { Marker, MarkerUpdate } from './definitions';
-import { DEFAULT_ANCHOR, resolveIcon } from './icons';
 
 export class MarkerError extends Error {
   constructor(
@@ -11,23 +9,25 @@ export class MarkerError extends Error {
   }
 }
 
+/** Ids the plugin uses for its own markers (clusters) start with this; app ids may not. */
+export const RESERVED_PREFIX = '\u0001';
+
 /**
- * The markers of one map as JavaScript knows them, and the icons the native side already has. Every change is
- * checked here first and sent as one `applyMarkers` call, so a call either changes everything or nothing.
+ * The markers of one map as the app set them. Every change is checked first, so a call either changes everything or
+ * nothing. `version` changes whenever something clustering and spreading depend on changes: the set of markers,
+ * a position, `visible` or `cluster`.
  */
 export class MarkerStore<T = unknown> {
   private readonly markers = new Map<string, Marker<T>>();
-  private readonly sentIcons = new Set<string>();
+  version = 0;
 
-  constructor(
-    private readonly mapId: string,
-    private readonly base: string,
-  ) {}
+  constructor(private readonly mapId: string) {}
 
   get(id: string): Marker<T> | undefined {
     return this.markers.get(id);
   }
 
+  /** In the order they were added. */
   all(): Marker<T>[] {
     return [...this.markers.values()];
   }
@@ -36,11 +36,11 @@ export class MarkerStore<T = unknown> {
   moved(id: string, position: { lat: number; lng: number }): void {
     const marker = this.markers.get(id);
     if (marker) {
-      this.markers.set(id, { ...marker, position: { ...position } });
+      this.put({ ...marker, position: { ...position } });
     }
   }
 
-  add(markers: Marker<T>[]): BridgeMarkersCall {
+  add(markers: Marker<T>[]): void {
     const ids = new Set<string>();
     for (const marker of markers) {
       validate(marker);
@@ -52,16 +52,12 @@ export class MarkerStore<T = unknown> {
       }
       ids.add(marker.id);
     }
-    const call = this.emptyCall(0);
     for (const marker of markers) {
-      const copy = copyMarker(marker);
-      this.markers.set(copy.id, copy);
-      call.add.push(this.toBridge(copy, call.icons));
+      this.put(copyMarker(marker));
     }
-    return call;
   }
 
-  update(updates: MarkerUpdate<T>[], duration: number): BridgeMarkersCall {
+  update(updates: MarkerUpdate<T>[]): void {
     const next = new Map<string, Marker<T>>();
     for (const update of updates) {
       const current = next.get(update.id) ?? this.markers.get(update.id);
@@ -75,26 +71,21 @@ export class MarkerStore<T = unknown> {
       validate(merged);
       next.set(merged.id, merged);
     }
-    const call = this.emptyCall(duration);
     for (const marker of next.values()) {
-      this.markers.set(marker.id, marker);
-      call.update.push(this.toBridge(marker, call.icons));
+      this.put(marker);
     }
-    return call;
   }
 
-  remove(ids: string[]): BridgeMarkersCall {
-    const call = this.emptyCall(0);
+  remove(ids: string[]): void {
     for (const id of new Set(ids)) {
       if (this.markers.delete(id)) {
-        call.remove.push(id);
+        this.version++;
       }
     }
-    return call;
   }
 
-  /** The call that makes the map show exactly `markers`. Markers that did not change are not sent. */
-  set(markers: Marker<T>[], duration: number): BridgeMarkersCall {
+  /** Makes the store hold exactly `markers`. Markers that stay keep their place in the order. */
+  set(markers: Marker<T>[]): void {
     const ids = new Set<string>();
     for (const marker of markers) {
       validate(marker);
@@ -106,72 +97,37 @@ export class MarkerStore<T = unknown> {
       }
       ids.add(marker.id);
     }
-    const call = this.emptyCall(duration);
     for (const id of [...this.markers.keys()]) {
       if (!ids.has(id)) {
         this.markers.delete(id);
-        call.remove.push(id);
+        this.version++;
       }
     }
     for (const marker of markers) {
-      const copy = copyMarker(marker);
-      const current = this.markers.get(copy.id);
-      this.markers.set(copy.id, copy);
-      if (!current) {
-        call.add.push(this.toBridge(copy, call.icons));
-      } else if (!sameForNative(current, copy)) {
-        call.update.push(this.toBridge(copy, call.icons));
+      const current = this.markers.get(marker.id);
+      // An unchanged marker keeps its object, so nothing is sent for it.
+      if (!current || !sameMarker(current, marker)) {
+        this.put(copyMarker(marker));
       }
     }
-    return call;
   }
 
-  clear(): BridgeMarkersCall {
-    return this.remove([...this.markers.keys()]);
+  clear(): void {
+    this.remove([...this.markers.keys()]);
   }
 
-  private emptyCall(duration: number): BridgeMarkersCall {
-    return {
-      id: this.mapId,
-      icons: {},
-      add: [],
-      update: [],
-      remove: [],
-      animationDuration: duration,
-    };
-  }
-
-  private toBridge(
-    marker: Marker<T>,
-    icons: Record<string, BridgeIcon>,
-  ): BridgeMarker {
-    let icon: string | undefined;
-    let anchor = DEFAULT_ANCHOR;
-    if (marker.icon) {
-      const resolved = resolveIcon(marker.icon, this.base);
-      icon = resolved.key;
-      anchor = resolved.anchor;
-      if (!this.sentIcons.has(icon)) {
-        this.sentIcons.add(icon);
-        icons[icon] = resolved.icon;
-      }
+  private put(marker: Marker<T>): void {
+    const current = this.markers.get(marker.id);
+    if (
+      !current ||
+      current.position.lat !== marker.position.lat ||
+      current.position.lng !== marker.position.lng ||
+      (current.visible ?? true) !== (marker.visible ?? true) ||
+      (current.cluster ?? true) !== (marker.cluster ?? true)
+    ) {
+      this.version++;
     }
-    return {
-      id: marker.id,
-      lat: marker.position.lat,
-      lng: marker.position.lng,
-      icon,
-      anchorX: anchor.x,
-      anchorY: anchor.y,
-      title: marker.title,
-      snippet: marker.snippet,
-      zIndex: marker.zIndex ?? 0,
-      opacity: clamp(marker.opacity ?? 1, 0, 1),
-      rotation: marker.rotation ?? 0,
-      flat: marker.flat ?? false,
-      draggable: marker.draggable ?? false,
-      visible: marker.visible ?? true,
-    };
+    this.markers.set(marker.id, marker);
   }
 }
 
@@ -196,6 +152,12 @@ function validate(marker: Marker<unknown>): void {
       'INVALID_MARKER',
     );
   }
+  if (marker.id.startsWith(RESERVED_PREFIX)) {
+    throw new MarkerError(
+      `Marker ids may not start with U+0001 ("${marker.id.slice(1)}").`,
+      'INVALID_MARKER',
+    );
+  }
   const { lat, lng } = marker.position ?? {};
   if (
     typeof lat !== 'number' ||
@@ -212,9 +174,11 @@ function validate(marker: Marker<unknown>): void {
   }
 }
 
-/** Whether two markers look the same on the map (`data` never reaches the native side). */
-function sameForNative<T>(a: Marker<T>, b: Marker<T>): boolean {
+/** Whether `b` is the same marker as `a`, `data` included (compared by reference). */
+function sameMarker<T>(a: Marker<T>, b: Marker<T>): boolean {
   return (
+    a.data === b.data &&
+    a.cluster === b.cluster &&
     a.position.lat === b.position.lat &&
     a.position.lng === b.position.lng &&
     JSON.stringify(a.icon ?? null) === JSON.stringify(b.icon ?? null) &&
@@ -227,8 +191,4 @@ function sameForNative<T>(a: Marker<T>, b: Marker<T>): boolean {
     a.draggable === b.draggable &&
     a.visible === b.visible
   );
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }
