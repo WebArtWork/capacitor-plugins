@@ -20,8 +20,8 @@ packages already here (or with a Capawesome package when this repository has non
 - `package.json`: name `@wawjs/capacitor-<name>`, version `9.0.0` (see "Versions follow Capacitor"),
   `"publishConfig": { "access": "public" }`, repository
   `git+https://github.com/WebArtWork/capacitor-plugins.git` with `"directory": "packages/<name>"`, exact
-  devDependency versions, `peerDependencies` `@capacitor/core` with the supported major (for example
-  `>=9.0.0`), `files` listing everything that is published (`android/src/main/`, `android/build.gradle`,
+  devDependency versions, `peerDependencies` `@capacitor/core` with a caret range of the supported major
+  (`^9.0.0`; App ITKP rule, `frameworks/app/AGENTS.md` section 12), `files` listing everything that is published (`android/src/main/`, `android/build.gradle`,
   `android/proguard-rules.pro`, `dist/`, `ios/Plugin/` or `ios/Sources/`, the podspec, `Package.swift`).
 - Scripts: `verify:android`, `verify:ios`, `verify:web`, `lint`, `fmt`, `eslint`, `prettier`,
   `swiftlint`, `docgen`, `build`, `clean`, `ios:pod:install`, `ios:spm:install`, `prepublishOnly`.
@@ -47,7 +47,9 @@ repository uses this style.
 The major version of every package is the Capacitor major it supports (owner decision, 2026-12-10).
 
 - A new package starts at `9.0.0` (or at the current Capacitor major) and declares
-  `"@capacitor/core": ">=<major>.0.0"` as its peer dependency.
+  `"@capacitor/core": "^<major>.0.0"` as its peer dependency (never `>=` without an upper bound). Other
+  `@wawjs` packages a plugin uses are `dependencies` with `^`; Changesets uses
+  `updateInternalDependencies: "minor"`.
 - When Capacitor releases a new major (for example 10.0.0), every package is updated to support it and
   released as `<major>.0.0` together: one changeset with `major` for all packages, plus a `BREAKING.md`
   section per package.
