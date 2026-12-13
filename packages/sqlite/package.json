@@ -1,6 +1,6 @@
 {
   "name": "@wawjs/capacitor-sqlite",
-  "version": "9.0.0",
+  "version": "9.0.1",
   "description": "SQLite for Capacitor on Android, iOS, the web and Electron, with migrations, transactions and optional encryption.",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
