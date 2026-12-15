@@ -1,6 +1,6 @@
 {
   "name": "@wawjs/capacitor-llm",
-  "version": "9.0.0",
+  "version": "9.0.1",
   "description": "Language models for Capacitor on Android (Gemini Nano), iOS (Apple Foundation Models), the web (Chrome built-in AI or your server) and Electron (Ollama), with one chat API.",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
