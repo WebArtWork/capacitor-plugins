@@ -15,6 +15,7 @@
     "ios/Sources",
     "Package.swift",
     "WawjsCapacitorSqlite.podspec",
+    "AI.md",
     "CHANGELOG.md"
   ],
   "author": "Web Art Work (https://webart.work)",
