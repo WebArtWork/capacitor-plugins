@@ -1,6 +1,6 @@
 {
   "name": "@wawjs/capacitor-google-maps",
-  "version": "9.0.0",
+  "version": "9.0.1",
   "description": "Google Maps for Capacitor on Android, iOS, the web and Electron: native maps under the WebView, native touch routing and SVG marker icons.",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
