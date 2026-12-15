@@ -14,6 +14,7 @@
     "ios/Sources",
     "Package.swift",
     "WawjsCapacitorGoogleMaps.podspec",
+    "AI.md",
     "CHANGELOG.md"
   ],
   "author": "Web Art Work (https://webart.work)",
