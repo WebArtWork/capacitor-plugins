@@ -68,8 +68,9 @@ The major version of every package is the Capacitor major it supports (owner dec
 
 ## Pull requests and releases (agents open them)
 
-Follow `CONTRIBUTING.md`; this is the checklist for agents. The owner reviews and merges; agents never merge a
-pull request, never merge the release pull request and never tag or publish by hand unless the owner asks.
+Follow `CONTRIBUTING.md`; this is the checklist for agents. Codex reviews every pull request, a developer approves
+and merges; agents never merge a pull request, never merge the release pull request and never tag or publish by
+hand unless the owner asks.
 
 1. `git switch master && git pull`, then `git switch -c <type>/<package>-<topic>` (`fix/`, `feat/`, `docs/`,
    `chore/`).
@@ -96,8 +97,12 @@ pull request, never merge the release pull request and never tag or publish by h
    `.github/PULL_REQUEST_TEMPLATE.md`: what changes for apps, packages, platforms, migration (or "None."), how
    it was tested, the checklist. Repeat the changeset text in "What changes for apps".
 6. Watch CI and fix failures on the branch. The Changeset job fails when published package files changed
-   without a changeset.
-7. After the owner merges, the Release workflow opens or updates "chore(release): publish". Check its version
+   without a changeset; the Preview release job also runs `scripts/release-dry-run.mjs`, npm's publish checks on
+   every package the release would publish.
+7. Codex reviews the pull request when it is opened for review (comment `@codex review` if no review starts;
+   drafts get none). Decide each finding: fix it on the branch, or reply on the comment with a one-line reason
+   to skip it. Then tell the owner what was fixed and what was skipped.
+8. After a developer merges, the Release workflow opens or updates "chore(release): publish". Check its version
    bumps and `CHANGELOG.md` entries and tell the owner; merging it releases.
 
 ## Checks before a commit

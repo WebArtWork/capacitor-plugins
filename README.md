@@ -14,6 +14,9 @@ the platform allows it, and is published on npm as `@wawjs/capacitor-<name>`.
 
 Electron support means the [Capawesome Electron platform](https://github.com/capawesome-team/capacitor-electron).
 
+Every plugin has a page in the demo app, [capacitor-app.webart.work](https://capacitor-app.webart.work)
+([source](https://github.com/WebArtWork/capacitor-app)), which installs the published versions.
+
 ## Installation
 
 ```bash

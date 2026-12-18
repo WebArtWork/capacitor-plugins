@@ -39,8 +39,10 @@ Every change reaches npm the same way. Apps that use a plugin then find each cha
 4. **Open the pull request** and fill in the template: what changes for apps, packages, platforms, migration,
    testing. The title is a conventional commit (`fix(example): ...`).
 5. **CI** builds the affected packages on Android, iOS and web, lints them, checks that a changeset is there
-   and shows it in the run summary. pkg.pr.new publishes preview packages an app can try before the release.
-6. **Review and merge** (squash). The changesets wait on `master`.
+   and shows it in the run summary. pkg.pr.new publishes preview packages an app can try before the release,
+   and a release dry run runs npm's publish checks on every package the release would publish.
+6. **Review and merge** (squash). Codex reviews every pull request; a developer approves and merges. The
+   changesets wait on `master`.
 7. **Release pull request.** The Release workflow opens or updates "chore(release): publish". It bumps the
    versions and writes each package's `CHANGELOG.md`, every entry with its pull request link and author.
 8. **Release.** Merging the release pull request publishes the packages to npm (trusted publishing, with

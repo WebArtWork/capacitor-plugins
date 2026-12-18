@@ -27,7 +27,7 @@
   "bugs": {
     "url": "https://github.com/WebArtWork/capacitor-plugins/issues"
   },
-  "homepage": "https://github.com/WebArtWork/capacitor-plugins/tree/master/packages/google-maps#readme",
+  "homepage": "https://capacitor-app.webart.work/google-maps",
   "keywords": [
     "capacitor",
     "plugin",
