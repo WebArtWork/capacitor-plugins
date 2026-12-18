@@ -1,5 +1,11 @@
 # @wawjs/capacitor-google-maps
 
+## 9.0.2
+
+### Patch Changes
+
+- [#12](https://github.com/WebArtWork/capacitor-plugins/pull/12) [`a6681e5`](https://github.com/WebArtWork/capacitor-plugins/commit/a6681e5e45656174a1f852a8c3231483fdb82dba) Thanks [@CrackerakiUA](https://github.com/CrackerakiUA)! - The package homepage on npm now opens the plugin's page in the demo app, capacitor-app.webart.work.
+
 ## 9.0.1
 
 ### Patch Changes
