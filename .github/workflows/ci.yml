@@ -212,3 +212,10 @@ jobs:
       - name: Publish preview packages (pkg.pr.new)
         if: steps.pkgs.outputs.has_pkgs == 'true'
         run: npm run release:preview
+      # Applies the pending changesets on this throwaway checkout, then runs npm's publish checks on every
+      # package the release would publish. Nothing is committed or published.
+      - name: Check what the release would publish
+        if: steps.pkgs.outputs.has_pkgs == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run changeset:version && npm run build && node scripts/release-dry-run.mjs

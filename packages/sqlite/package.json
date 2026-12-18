@@ -28,7 +28,7 @@
   "bugs": {
     "url": "https://github.com/WebArtWork/capacitor-plugins/issues"
   },
-  "homepage": "https://github.com/WebArtWork/capacitor-plugins/tree/master/packages/sqlite#readme",
+  "homepage": "https://capacitor-app.webart.work/sqlite",
   "keywords": [
     "capacitor",
     "plugin",
